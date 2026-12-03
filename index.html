@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>متابعة الإنتاج اليومي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+    .btn-press:active { transform: scale(0.97); }
+  </style>
+</head>
+<body class="text-gray-800 pb-20">
+
+  <!-- الشريط العلوي -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center font-extrabold text-lg">إ</div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">متابعة الإنتاج اليومي</h1>
+          <div id="syncStatus" class="text-[11px] text-emerald-400 flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> متصل لحظياً
+          </div>
+        </div>
+      </div>
+
+      <!-- زر تبديل الوضع (عامل / أدمن) -->
+      <div id="headerActions">
+        <button id="btnOpenAdminLogin" onclick="openAdminModal()" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg font-semibold">
+          دخول الإدارة 🔒
+        </button>
+        <button id="btnLogoutAdmin" onclick="logoutAdmin()" class="hidden text-xs bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg font-semibold">
+          خروج الإدارة
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-4">
+
+    <!-- ==================== 1. واجهة العامل ==================== -->
+    <section id="workerView" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 space-y-4">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h2 class="font-bold text-lg text-slate-800">تسجيل إنتاج جديد</h2>
+          <span id="todayDateBadge" class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-semibold"></span>
+        </div>
+
+        <!-- اختيار اسم العامل -->
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">اسم العامل <span class="text-rose-500">*</span></label>
+          <select id="workerSelect" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-3 text-base font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <option value="">-- اختر اسمك --</option>
+          </select>
+        </div>
+
+        <!-- اختيار المادة (اختياري) -->
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="text-sm font-bold text-gray-700">المادة / الصنف <span class="text-xs font-normal text-gray-400">(اختياري)</span></label>
+            <button type="button" onclick="toggleCustomMaterial()" class="text-xs text-emerald-600 font-semibold underline" id="toggleMatBtn">كتابة مادة يدوياً</button>
+          </div>
+          <select id="materialSelect" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-3 text-base focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <option value="">بدون تحديد مادة</option>
+          </select>
+          <input type="text" id="materialCustomInput" placeholder="اكتب اسم المادة هنا..." class="hidden w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-3 text-base focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+
+        <!-- إدخال الكمية -->
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">الكمية المنتجة <span class="text-rose-500">*</span></label>
+          <input type="number" id="quantityInput" inputmode="decimal" placeholder="0" class="w-full text-center text-3xl font-extrabold bg-emerald-50/50 border-2 border-emerald-400 rounded-2xl py-3 text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          
+          <!-- أزرار زيادة سريعة -->
+          <div class="grid grid-cols-4 gap-2 mt-2.5">
+            <button type="button" onclick="addQty(1)" class="btn-press bg-gray-100 hover:bg-gray-200 py-2 rounded-xl font-bold text-sm text-gray-700">+1</button>
+            <button type="button" onclick="addQty(5)" class="btn-press bg-gray-100 hover:bg-gray-200 py-2 rounded-xl font-bold text-sm text-gray-700">+5</button>
+            <button type="button" onclick="addQty(10)" class="btn-press bg-gray-100 hover:bg-gray-200 py-2 rounded-xl font-bold text-sm text-gray-700">+10</button>
+            <button type="button" onclick="addQty(50)" class="btn-press bg-gray-100 hover:bg-gray-200 py-2 rounded-xl font-bold text-sm text-gray-700">+50</button>
+          </div>
+        </div>
+
+        <!-- ملاحظة اختيارية -->
+        <div>
+          <input type="text" id="noteInput" placeholder="ملاحظة إضافية (اختياري)..." class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <!-- زر الإرسال للإدارة -->
+        <button type="button" id="btnSubmitProduction" onclick="submitProduction()" class="btn-press w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg py-3.5 rounded-2xl shadow-lg shadow-emerald-600/20 transition">
+          إرسال الإنتاج للإدارة ✓
+        </button>
+      </div>
+
+      <!-- سجل إرسالات العامل الشخصية لليوم -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+        <h3 class="font-bold text-sm text-gray-700 mb-3">إرسالاتك المسجلة اليوم</h3>
+        <div id="workerHistoryList" class="space-y-2 text-sm text-gray-500 text-center py-2">
+          اختر اسمك لعرض إرسالاتك اليوم
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. واجهة الأدمن (المدير) ==================== -->
+    <section id="adminView" class="hidden space-y-4">
+      
+      <!-- شريط تبويبات الإدارة -->
+      <div class="grid grid-cols-2 bg-white p-1 rounded-xl shadow-sm border border-gray-200">
+        <button id="tabDashboardBtn" onclick="switchAdminTab('dashboard')" class="py-2 rounded-lg font-bold text-sm bg-slate-900 text-white">متابعة الإنتاج</button>
+        <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="py-2 rounded-lg font-bold text-sm text-gray-600">العمال والمواد والإعدادات</button>
+      </div>
+
+      <!-- تبويب 1: لوحة المتابعة -->
+      <div id="adminDashboardTab" class="space-y-4">
+        
+        <!-- فلتر التاريخ وزر واتساب الرئيسي -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-sm font-bold text-gray-700">تاريخ التقرير:</label>
+            <input type="date" id="adminDateFilter" onchange="renderAdminDashboard()" class="border border-gray-300 rounded-xl px-3 py-1.5 text-sm font-bold bg-gray-50" />
+          </div>
+
+          <!-- بطاقات الإحصائيات -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-center">
+              <div class="text-xs text-emerald-700 font-semibold">إجمالي الكميات</div>
+              <div id="statTotalQty" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0</div>
+            </div>
+            <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-center">
+              <div class="text-xs text-blue-700 font-semibold">العمال المسجلون</div>
+              <div id="statActiveWorkers" class="text-2xl font-extrabold text-blue-900 mt-0.5">0</div>
+            </div>
+          </div>
+
+          <!-- زر إرسال ملخص اليوم الكامل لمجموعة الواتساب -->
+          <button onclick="shareFullDayWhatsApp()" class="btn-press w-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold py-3 rounded-xl shadow flex items-center justify-center gap-2 text-base">
+            <span>إرسال ملخص اليوم لمجموعة واتساب</span>
+          </button>
+        </div>
+
+        <!-- ملخص حسب العامل -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+          <h3 class="font-bold text-sm text-gray-800 mb-3 border-b pb-2">ملخص إنتاج كل عامل</h3>
+          <div id="summaryByWorker" class="space-y-2"></div>
+        </div>
+
+        <!-- ملخص حسب المادة -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+          <h3 class="font-bold text-sm text-gray-800 mb-3 border-b pb-2">ملخص الإنتاج حسب المادة</h3>
+          <div id="summaryByMaterial" class="space-y-2"></div>
+        </div>
+
+        <!-- السجل التفصيلي مع إمكانية التعديل والحذف -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+          <div class="flex justify-between items-center mb-3 border-b pb-2">
+            <h3 class="font-bold text-sm text-gray-800">السجل التفصيلي الوارد</h3>
+            <button onclick="exportCSV()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-bold">تصدير Excel</button>
+          </div>
+          <div id="adminDetailedList" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- تبويب 2: الإعدادات وإدارة القوائم -->
+      <div id="adminSettingsTab" class="hidden space-y-4">
+        
+        <!-- مشاركة رابط العمال -->
+        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl space-y-2">
+          <h3 class="font-bold text-sm text-emerald-900">رابط التطبيق الخاص بالعمال</h3>
+          <p class="text-xs text-emerald-700">أرسل هذا الرابط للعمال ليفتح لديهم نموذج إدخال الإنتاج مباشرة:</p>
+          <button onclick="copyWorkerLink()" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-sm">نسخ رابط العمال 📋</button>
+        </div>
+
+        <!-- إدارة العمال -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+          <h3 class="font-bold text-sm text-gray-800">قائمة العمال</h3>
+          <div class="flex gap-2">
+            <input type="text" id="newWorkerInput" placeholder="اسم العامل الجديد..." class="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+            <button onclick="addWorker()" class="bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">إضافة</button>
+          </div>
+          <div id="manageWorkersList" class="divide-y"></div>
+        </div>
+
+        <!-- إدارة المواد -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+          <h3 class="font-bold text-sm text-gray-800">قائمة المواد (اختيارية للعمال)</h3>
+          <div class="flex gap-2">
+            <input type="text" id="newMaterialInput" placeholder="اسم المادة الجديدة..." class="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+            <button onclick="addMaterial()" class="bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold">إضافة</button>
+          </div>
+          <div id="manageMaterialsList" class="divide-y"></div>
+        </div>
+
+        <!-- تغيير رمز دخول الإدارة -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+          <h3 class="font-bold text-sm text-gray-800">تغيير رمز دخول الإدارة (PIN)</h3>
+          <div class="flex gap-2">
+            <input type="text" id="newPinInput" maxlength="8" placeholder="الرمز الجديد (افتراضي 1234)" class="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+            <button onclick="updateAdminPin()" class="bg-amber-600 text-white px-4 py-2 rounded-xl text-sm font-bold">حفظ الرمز</button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- نافذة تسجيل دخول الإدارة -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-4 shadow-2xl">
+      <h3 class="font-extrabold text-lg text-center text-slate-800">دخول الإدارة</h3>
+      <p class="text-xs text-gray-500 text-center">أدخل رمز المرور للوصول إلى لوحة المتابعة والواتساب</p>
+      <input type="password" id="adminPinInput" inputmode="numeric" placeholder="••••" class="w-full text-center text-2xl tracking-widest border-2 border-gray-300 rounded-xl py-2.5 font-bold focus:border-slate-900 focus:outline-none" />
+      <div class="flex gap-2">
+        <button onclick="verifyAdminPin()" class="flex-1 bg-slate-900 text-white font-bold py-2.5 rounded-xl">دخول</button>
+        <button onclick="closeAdminModal()" class="flex-1 bg-gray-100 text-gray-700 font-bold py-2.5 rounded-xl">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار منبثق -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <!-- ربط Firebase للمزامنة اللحظية -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, doc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // ضع إعدادات مشروع Firebase الخاص بك هنا (من لوحة تحكم Firebase)
+    // =========================================================================
+    const firebaseConfig = {
+  apiKey: "AIzaSyCNXh2eJk6sCh8vLk0pczbQNVC4sLWRFM4",
+  authDomain: "daily-production-a319a.firebaseapp.com",
+  projectId: "daily-production-a319a",
+  storageBucket: "daily-production-a319a.firebasestorage.app",
+  messagingSenderId: "423283789662",
+  appId: "1:423283789662:web:5650cd0c6f9a61b34d49cf"
+};
+
+    // تهيئة التطبيق وقاعدة البيانات
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // الحالة العامة للتطبيق
+    window.state = {
+      records: [],
+      workers: ["أحمد", "محمود", "خالد", "سامر"],
+      materials: ["مادة 1", "مادة 2", "مادة 3"],
+      adminPin: "1234",
+      isAdmin: localStorage.getItem("is_admin") === "true",
+      isCustomMat: false
+    };
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById("todayDateBadge").textContent = todayStr;
+    document.getElementById("adminDateFilter").value = todayStr;
+
+    // التحقق من وضع الإدارة عند التحميل
+    if (window.state.isAdmin) enableAdminUI();
+
+    // 1. الاستماع اللحظي للإعدادات (العمال، المواد، رمز الأدمن)
+    onSnapshot(doc(db, "settings", "config"), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (data.workers) window.state.workers = data.workers;
+        if (data.materials) window.state.materials = data.materials;
+        if (data.adminPin) window.state.adminPin = data.adminPin;
+      } else {
+        // إنشاء الإعدادات الافتراضية أول مرة
+        setDoc(doc(db, "settings", "config"), {
+          workers: window.state.workers,
+          materials: window.state.materials,
+          adminPin: "1234"
+        });
+      }
+      populateDropdowns();
+      renderSettingsLists();
+    });
+
+    // 2. الاستماع اللحظي لسجلات الإنتاج
+    const q = query(collection(db, "production_records"), orderBy("timestamp", "desc"));
+    onSnapshot(q, (snapshot) => {
+      window.state.records = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderWorkerHistory();
+      if (window.state.isAdmin) renderAdminDashboard();
+    });
+
+    // تعبئة القوائم المنسدلة للعامل
+    function populateDropdowns() {
+      const wSelect = document.getElementById("workerSelect");
+      const savedWorker = localStorage.getItem("last_worker_name") || "";
+      wSelect.innerHTML = `<option value="">-- اختر اسمك --</option>` +
+        window.state.workers.map(w => `<option value="${w}" ${w === savedWorker ? "selected" : ""}>${w}</option>`).join("");
+
+      const mSelect = document.getElementById("materialSelect");
+      mSelect.innerHTML = `<option value="">بدون تحديد مادة</option>` +
+        window.state.materials.map(m => `<option value="${m}">${m}</option>`).join("");
+
+      renderWorkerHistory();
+    }
+
+    document.getElementById("workerSelect").addEventListener("change", (e) => {
+      localStorage.setItem("last_worker_name", e.target.value);
+      renderWorkerHistory();
+    });
+
+    // دوال واجهة العامل
+    window.addQty = (val) => {
+      const input = document.getElementById("quantityInput");
+      input.value = (parseFloat(input.value) || 0) + val;
+    };
+
+    window.toggleCustomMaterial = () => {
+      window.state.isCustomMat = !window.state.isCustomMat;
+      document.getElementById("materialSelect").classList.toggle("hidden", window.state.isCustomMat);
+      document.getElementById("materialCustomInput").classList.toggle("hidden", !window.state.isCustomMat);
+      document.getElementById("toggleMatBtn").textContent = window.state.isCustomMat ? "الاختيار من القائمة" : "كتابة مادة يدوياً";
+    };
+
+    window.submitProduction = async () => {
+      const worker = document.getElementById("workerSelect").value.trim();
+      const material = window.state.isCustomMat
+        ? document.getElementById("materialCustomInput").value.trim()
+        : document.getElementById("materialSelect").value.trim();
+      const qty = parseFloat(document.getElementById("quantityInput").value);
+      const note = document.getElementById("noteInput").value.trim();
+
+      if (!worker) return showToast("يرجى اختيار اسم العامل أولاً");
+      if (!qty || qty <= 0) return showToast("يرجى إدخال كمية صحيحة");
+
+      const btn = document.getElementById("btnSubmitProduction");
+      btn.disabled = true;
+      btn.textContent = "جاري الإرسال...";
+
+      try {
+        await addDoc(collection(db, "production_records"), {
+          worker,
+          material: material || "غير محدد",
+          qty,
+          note,
+          date: todayStr,
+          time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          timestamp: Date.now()
+        });
+
+        document.getElementById("quantityInput").value = "";
+        document.getElementById("noteInput").value = "";
+        document.getElementById("materialCustomInput").value = "";
+        showToast("تم إرسال الإنتاج للإدارة بنجاح ✓");
+      } catch (err) {
+        alert("خطأ في الاتصال بقاعدة البيانات: تأكد من إعدادات Firebase");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "إرسال الإنتاج للإدارة ✓";
+      }
+    };
+
+    function renderWorkerHistory() {
+      const worker = document.getElementById("workerSelect").value;
+      const container = document.getElementById("workerHistoryList");
+      if (!worker) {
+        container.innerHTML = `<p class="text-gray-400">اختر اسمك لعرض إرسالاتك اليوم</p>`;
+        return;
+      }
+      const myToday = window.state.records.filter(r => r.worker === worker && r.date === todayStr);
+      if (myToday.length === 0) {
+        container.innerHTML = `<p class="text-gray-400">لم تقم بإرسال أي إنتاج اليوم بعد</p>`;
+        return;
+      }
+      container.innerHTML = myToday.map(r => `
+        <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-right">
+          <div>
+            <span class="font-bold text-gray-800">${r.material}</span>
+            <span class="text-xs text-gray-400 block">${r.time} ${r.note ? `• ${r.note}` : ""}</span>
+          </div>
+          <span class="font-extrabold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-lg">${r.qty}</span>
+        </div>
+      `).join("");
+    }
+
+    // دوال الأدمن والصلاحيات
+    window.openAdminModal = () => {
+      document.getElementById("adminLoginModal").classList.remove("hidden");
+      document.getElementById("adminPinInput").focus();
+    };
+    window.closeAdminModal = () => {
+      document.getElementById("adminLoginModal").classList.add("hidden");
+      document.getElementById("adminPinInput").value = "";
+    };
+    window.verifyAdminPin = () => {
+      const entered = document.getElementById("adminPinInput").value;
+      if (entered === window.state.adminPin) {
+        localStorage.setItem("is_admin", "true");
+        window.state.isAdmin = true;
+        closeAdminModal();
+        enableAdminUI();
+        showToast("تم الدخول بصلاحية الإدارة");
+      } else {
+        showToast("رمز المرور غير صحيح!");
+      }
+    };
+    window.logoutAdmin = () => {
+      localStorage.removeItem("is_admin");
+      window.state.isAdmin = false;
+      document.getElementById("adminView").classList.add("hidden");
+      document.getElementById("workerView").classList.remove("hidden");
+      document.getElementById("btnLogoutAdmin").classList.add("hidden");
+      document.getElementById("btnOpenAdminLogin").classList.remove("hidden");
+    };
+    function enableAdminUI() {
+      document.getElementById("workerView").classList.add("hidden");
+      document.getElementById("adminView").classList.remove("hidden");
+      document.getElementById("btnOpenAdminLogin").classList.add("hidden");
+      document.getElementById("btnLogoutAdmin").classList.remove("hidden");
+      renderAdminDashboard();
+    }
+
+    window.switchAdminTab = (tab) => {
+      const isDash = tab === 'dashboard';
+      document.getElementById("adminDashboardTab").classList.toggle("hidden", !isDash);
+      document.getElementById("adminSettingsTab").classList.toggle("hidden", isDash);
+      document.getElementById("tabDashboardBtn").className = isDash ? "py-2 rounded-lg font-bold text-sm bg-slate-900 text-white" : "py-2 rounded-lg font-bold text-sm text-gray-600";
+      document.getElementById("tabSettingsBtn").className = !isDash ? "py-2 rounded-lg font-bold text-sm bg-slate-900 text-white" : "py-2 rounded-lg font-bold text-sm text-gray-600";
+    };
+
+    // عرض لوحة الإدارة وتجميع البيانات
+    window.renderAdminDashboard = () => {
+      const selectedDate = document.getElementById("adminDateFilter").value;
+      const filtered = window.state.records.filter(r => r.date === selectedDate);
+
+      const totalQty = filtered.reduce((sum, r) => sum + Number(r.qty), 0);
+      const uniqueWorkers = [...new Set(filtered.map(r => r.worker))];
+
+      document.getElementById("statTotalQty").textContent = totalQty;
+      document.getElementById("statActiveWorkers").textContent = uniqueWorkers.length;
+
+      // تجميع حسب العامل
+      const byWorker = {};
+      filtered.forEach(r => {
+        if (!byWorker[r.worker]) byWorker[r.worker] = { total: 0, items: [] };
+        byWorker[r.worker].total += Number(r.qty);
+        byWorker[r.worker].items.push(`${r.material}: ${r.qty}`);
+      });
+
+      document.getElementById("summaryByWorker").innerHTML = Object.keys(byWorker).length
+        ? Object.entries(byWorker).map(([w, data]) => `
+          <div class="flex items-center justify-between bg-gray-50 p-2.5 rounded-xl border">
+            <div>
+              <div class="font-bold text-sm text-gray-800">${w}</div>
+              <div class="text-xs text-gray-500">${data.items.join(" | ")}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-emerald-700 text-base">${data.total}</span>
+              <button onclick="shareWorkerWhatsApp('${w}')" class="bg-[#25D366] text-white text-xs px-2.5 py-1.5 rounded-lg font-bold">واتساب</button>
+            </div>
+          </div>
+        `).join("")
+        : `<p class="text-xs text-gray-400 text-center py-2">لا توجد بيانات لهذا التاريخ</p>`;
+
+      // تجميع حسب المادة
+      const byMat = {};
+      filtered.forEach(r => {
+        byMat[r.material] = (byMat[r.material] || 0) + Number(r.qty);
+      });
+
+      document.getElementById("summaryByMaterial").innerHTML = Object.keys(byMat).length
+        ? Object.entries(byMat).map(([m, qty]) => `
+          <div class="flex justify-between items-center bg-gray-50 px-3 py-2 rounded-xl text-sm">
+            <span class="font-semibold text-gray-700">${m}</span>
+            <span class="font-extrabold text-slate-900">${qty}</span>
+          </div>
+        `).join("")
+        : `<p class="text-xs text-gray-400 text-center py-2">لا توجد مواد مسجلة</p>`;
+
+      // السجل التفصيلي
+      document.getElementById("adminDetailedList").innerHTML = filtered.length
+        ? filtered.map(r => `
+          <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl border text-sm">
+            <div>
+              <div class="font-bold text-gray-900">${r.worker} <span class="text-xs font-normal text-gray-500">(${r.time})</span></div>
+              <div class="text-xs text-gray-600">المادة: <b>${r.material}</b> ${r.note ? `• ${r.note}` : ""}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-lg text-emerald-700 ml-1">${r.qty}</span>
+              <button onclick="editRecordQty('${r.id}', ${r.qty})" class="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded font-bold">تعديل</button>
+              <button onclick="deleteRecord('${r.id}')" class="text-xs bg-rose-100 text-rose-700 px-2 py-1 rounded font-bold">حذف</button>
+            </div>
+          </div>
+        `).join("")
+        : `<p class="text-xs text-gray-400 text-center py-2">السجل فارغ</p>`;
+    };
+
+    // المشاركة عبر واتساب (للأدمن فقط)
+    window.shareFullDayWhatsApp = () => {
+      const selectedDate = document.getElementById("adminDateFilter").value;
+      const filtered = window.state.records.filter(r => r.date === selectedDate);
+      if (!filtered.length) return showToast("لا يوجد إنتاج لإرساله في هذا التاريخ");
+
+      let text = `*📊 تقرير الإنتاج اليومي (${selectedDate})*\n`;
+      text += `------------------------\n`;
+
+      const byWorker = {};
+      filtered.forEach(r => {
+        if (!byWorker[r.worker]) byWorker[r.worker] = [];
+        byWorker[r.worker].push(r);
+      });
+
+      for (const [worker, items] of Object.entries(byWorker)) {
+        const wTotal = items.reduce((s, i) => s + Number(i.qty), 0);
+        text += `👤 *${worker}* (الإجمالي: ${wTotal})\n`;
+        items.forEach(i => {
+          text += `   ▪ ${i.material}: *${i.qty}* ${i.note ? `(${i.note})` : ""}\n`;
+        });
+      }
+
+      const grandTotal = filtered.reduce((s, r) => s + Number(r.qty), 0);
+      text += `------------------------\n`;
+      text += `*✅ الإجمالي العام: ${grandTotal}*`;
+
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    };
+
+    window.shareWorkerWhatsApp = (workerName) => {
+      const selectedDate = document.getElementById("adminDateFilter").value;
+      const items = window.state.records.filter(r => r.date === selectedDate && r.worker === workerName);
+      const total = items.reduce((s, i) => s + Number(i.qty), 0);
+
+      let text = `*📋 تقرير إنتاج العامل: ${workerName}*\n📅 التاريخ: ${selectedDate}\n`;
+      items.forEach(i => {
+        text += `• ${i.material}: *${i.qty}*\n`;
+      });
+      text += `*الإجمالي: ${total}*`;
+
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    };
+
+    // تعديل وحذف السجلات
+    window.editRecordQty = async (id, currentQty) => {
+      const newQty = prompt("أدخل الكمية الصحيحة:", currentQty);
+      if (newQty !== null && !isNaN(newQty) && Number(newQty) > 0) {
+        await updateDoc(doc(db, "production_records", id), { qty: Number(newQty) });
+        showToast("تم تعديل الكمية");
+      }
+    };
+
+    window.deleteRecord = async (id) => {
+      if (confirm("هل أنت متأكد من حذف هذا السجل؟")) {
+        await deleteDoc(doc(db, "production_records", id));
+        showToast("تم حذف السجل");
+      }
+    };
+
+    // إدارة قوائم العمال والمواد
+    function renderSettingsLists() {
+      document.getElementById("manageWorkersList").innerHTML = window.state.workers.map((w, idx) => `
+        <div class="flex justify-between items-center py-2 text-sm">
+          <span class="font-semibold">${w}</span>
+          <button onclick="removeWorker(${idx})" class="text-rose-600 text-xs font-bold">حذف</button>
+        </div>
+      `).join("");
+
+      document.getElementById("manageMaterialsList").innerHTML = window.state.materials.map((m, idx) => `
+        <div class="flex justify-between items-center py-2 text-sm">
+          <span class="font-semibold">${m}</span>
+          <button onclick="removeMaterial(${idx})" class="text-rose-600 text-xs font-bold">حذف</button>
+        </div>
+      `).join("");
+    }
+
+    window.addWorker = async () => {
+      const val = document.getElementById("newWorkerInput").value.trim();
+      if (!val) return;
+      const updated = [...window.state.workers, val];
+      await updateDoc(doc(db, "settings", "config"), { workers: updated });
+      document.getElementById("newWorkerInput").value = "";
+      showToast("تمت إضافة العامل");
+    };
+
+    window.removeWorker = async (idx) => {
+      const updated = window.state.workers.filter((_, i) => i !== idx);
+      await updateDoc(doc(db, "settings", "config"), { workers: updated });
+    };
+
+    window.addMaterial = async () => {
+      const val = document.getElementById("newMaterialInput").value.trim();
+      if (!val) return;
+      const updated = [...window.state.materials, val];
+      await updateDoc(doc(db, "settings", "config"), { materials: updated });
+      document.getElementById("newMaterialInput").value = "";
+      showToast("تمت إضافة المادة");
+    };
+
+    window.removeMaterial = async (idx) => {
+      const updated = window.state.materials.filter((_, i) => i !== idx);
+      await updateDoc(doc(db, "settings", "config"), { materials: updated });
+    };
+
+    window.updateAdminPin = async () => {
+      const pin = document.getElementById("newPinInput").value.trim();
+      if (pin.length < 4) return showToast("الرمز يجب أن يكون 4 أرقام على الأقل");
+      await updateDoc(doc(db, "settings", "config"), { adminPin: pin });
+      document.getElementById("newPinInput").value = "";
+      showToast("تم تحديث رمز الإدارة");
+    };
+
+    window.copyWorkerLink = () => {
+      const url = window.location.origin + window.location.pathname;
+      navigator.clipboard.writeText(url);
+      showToast("تم نسخ رابط العمال بنجاح");
+    };
+
+    window.exportCSV = () => {
+      const selectedDate = document.getElementById("adminDateFilter").value;
+      const filtered = window.state.records.filter(r => r.date === selectedDate);
+      let csv = "\uFEFFالتاريخ,الوقت,العامل,المادة,الكمية,ملاحظات\n";
+      filtered.forEach(r => {
+        csv += `${r.date},${r.time},"${r.worker}","${r.material}",${r.qty},"${r.note || ""}"\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `production_${selectedDate}.csv`;
+      link.click();
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("opacity-0");
+      setTimeout(() => t.classList.add("opacity-0"), 2500);
+    }
+  </script>
+</body>
+</html>
