@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function me() { return get(/databases/$(database)/documents/workers/$(request.auth.uid)).data; }
+    function isWorker() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/workers/$(request.auth.uid))
+        && me().active == true;
+    }
+
+    // يُنشأ حساب المدير يدوياً من Firebase Console فقط
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /workers/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list, create, update, delete: if isAdmin();
+    }
+    match /settings/config {
+      allow read: if isAdmin() || isWorker();
+      allow write: if isAdmin();
+    }
+    match /production_records/{id} {
+      function workerCanChange() {
+        return isWorker()
+          && resource.data.uid == request.auth.uid
+          && resource.data.status == 'pending'
+          && get(/databases/$(database)/documents/settings/config).data.get('allowWorkerEdit', false) == true;
+      }
+      allow read: if isAdmin() || (isWorker() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() || (isWorker()
+        && request.resource.data.keys().hasOnly(['uid','worker','material','unit','qty','note','date','time','timestamp','status'])
+        && request.resource.data.keys().hasAll(['uid','worker','material','unit','qty','note','date','time','timestamp','status'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.worker == me().name
+        && request.resource.data.status == 'pending'
+        && request.resource.data.qty is number
+        && request.resource.data.qty > 0 && request.resource.data.qty < 1000000000
+        && request.resource.data.material is string && request.resource.data.material.size() <= 100
+        && request.resource.data.unit is string && request.resource.data.unit.size() <= 20
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.time is string && request.resource.data.time.size() <= 20
+        && request.resource.data.timestamp is number);
+      allow update: if isAdmin() || (workerCanChange()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty','note','editedAt'])
+        && request.resource.data.qty is number
+        && request.resource.data.qty > 0 && request.resource.data.qty < 1000000000
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300);
+      allow delete: if isAdmin() || workerCanChange();
+    }
+  }
+}
