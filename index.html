@@ -62,6 +62,13 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
       </div>
     </div>
     <div class="card"><h3 class="font-bold text-sm mb-2">إرسالاتك اليوم</h3><div id="myList" class="space-y-2"></div></div>
+    <details class="card"><summary class="font-bold text-sm">تغيير رمزي السري</summary>
+      <div class="space-y-2 mt-2">
+        <input id="oldPass" type="password" class="field" dir="ltr" placeholder="الرمز الحالي">
+        <input id="ownPass" type="password" class="field" dir="ltr" placeholder="الرمز الجديد (6 خانات على الأقل)">
+        <button class="btn bg-slate-900 text-white" data-act="changePass">حفظ الرمز</button>
+      </div>
+    </details>
   </section>
 
   <section id="adminView" class="hidden space-y-4">
@@ -82,6 +89,11 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
           <label class="text-xs font-bold">من<input id="fromDate" type="date" class="field"></label>
           <label class="text-xs font-bold">إلى<input id="toDate" type="date" class="field"></label>
         </div>
+        <div class="grid grid-cols-3 gap-2 text-sm">
+          <select id="fWorker" class="field"></select><select id="fMaterial" class="field"></select>
+          <select id="fStatus" class="field"><option value="">كل الحالات</option><option value="pending">بانتظار</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select>
+        </div>
+        <button class="btn border-2 border-dashed border-emerald-400 text-emerald-700" data-act="newRecord">+ إضافة سجل عن عامل</button>
         <p class="text-xs text-gray-500">الإجماليات تشمل السجلات المعتمدة فقط.</p>
         <div id="totals" class="row font-extrabold"></div>
         <input id="reportPhone" type="tel" dir="ltr" class="field" placeholder="رقم مستلم التقرير 9639xxxxxxxx">
@@ -111,8 +123,10 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <input id="newPass" class="field" dir="ltr" inputmode="numeric" placeholder="الرمز السري (6 أرقام على الأقل)">
         <button class="btn bg-slate-900 text-white" data-act="addWorker">إنشاء حساب العامل</button>
         <div id="workersList" class="space-y-2"></div>
+        <p class="text-xs text-gray-500">تعديل الاسم يشمل سجلات العامل السابقة. الرمز الجديد يحتاج رقم عامل جديداً.</p>
         <button class="sm bg-gray-100" data-act="copyLink">نسخ رابط التطبيق</button>
       </div>
+      <label class="card flex gap-2 items-center text-sm font-bold"><input id="allowEdit" type="checkbox"> السماح للعامل بتعديل وحذف سجله قبل الاعتماد</label>
       <div class="card space-y-2">
         <h3 class="font-bold text-sm">المواد ووحداتها</h3>
         <div class="grid grid-cols-3 gap-2"><input id="newMaterial" class="field col-span-2" placeholder="اسم المادة"><select id="newUnit" class="field"></select></div>
@@ -127,12 +141,28 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     </div>
   </section>
 </main>
+<dialog id="editor" class="rounded-2xl p-4 w-11/12 max-w-sm">
+  <form id="editorForm" class="space-y-2">
+    <h3 id="editorTitle" class="font-extrabold text-center"></h3>
+    <label class="block text-xs font-bold">العامل<select id="eWorker" class="field" required></select></label>
+    <label class="block text-xs font-bold">المادة<input id="eMaterial" class="field" maxlength="100" required></label>
+    <div class="grid grid-cols-2 gap-2">
+      <label class="text-xs font-bold">الكمية<input id="eQty" type="number" step="any" min="0" class="field" required></label>
+      <label class="text-xs font-bold">الوحدة<select id="eUnit" class="field" required></select></label>
+    </div>
+    <label class="block text-xs font-bold">التاريخ<input id="eDate" type="date" class="field" required></label>
+    <label class="block text-xs font-bold">الحالة<select id="eStatus" class="field"><option value="pending">بانتظار الاعتماد</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select></label>
+    <label class="block text-xs font-bold">ملاحظة<input id="eNote" class="field" maxlength="300"></label>
+    <button class="btn bg-emerald-600 text-white">حفظ</button>
+    <button type="button" class="btn bg-gray-100" data-act="closeEditor">إلغاء</button>
+  </form>
+</dialog>
 <div id="toast" class="hidden fixed bottom-5 inset-x-4 mx-auto max-w-sm bg-slate-900 text-white text-center px-4 py-2 rounded-full text-sm font-bold z-50"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCNXh2eJk6sCh8vLk0pczbQNVC4sLWRFM4",
@@ -162,7 +192,7 @@ let me = null, profile = null, isAdmin = false;
 let materials = [], managerPhone = "", workers = [], draft = [];
 let mine = [], rangeRecords = [], pending = [];
 let today = iso(new Date());
-let stopRange = null;
+let stopRange = null, allowWorkerEdit = false, editing = null;
 
 let toastTimer;
 function toast(msg) {
@@ -222,6 +252,9 @@ function onConfig(snap) {
   // المواد القديمة نصوص فقط، فتظهر دون وحدة حتى تحددها الإدارة
   materials = (data.materials || []).map(m => typeof m === "string" ? { name: m, unit: "" } : m);
   managerPhone = data.managerPhone || "";
+  allowWorkerEdit = !!data.allowWorkerEdit;
+  $("allowEdit").checked = allowWorkerEdit;
+  if (!isAdmin) renderMine();
   for (const id of ["managerPhone", "reportPhone"]) if (!$(id).value) $(id).value = managerPhone;
   $("oldNames").textContent = data.workers?.length ? "أسماء العمال السابقة (استخدمها كما هي): " + data.workers.join("، ") : "";
   fillMaterials();
@@ -230,7 +263,7 @@ function onConfig(snap) {
 
 // ---------- العامل ----------
 const unitOptions = () => `<option value="">الوحدة</option>` + UNITS.map(u => `<option>${u}</option>`).join("");
-$("unitSelect").innerHTML = $("newUnit").innerHTML = unitOptions();
+$("unitSelect").innerHTML = $("newUnit").innerHTML = $("eUnit").innerHTML = unitOptions();
 
 function fillMaterials() {
   const old = $("materialSelect").value;
@@ -275,11 +308,16 @@ function startWorker() {
   $("workerName").textContent = profile.name;
   $("todayBadge").textContent = today;
   onSnapshot(query(collection(db, "production_records"), where("uid", "==", me.uid), where("date", "==", today)), s => {
-    mine = s.docs.map(d => d.data()).sort(byTime).reverse();
-    $("myList").innerHTML = mine.map(r => `<div class="row"><b>${esc(r.material)}</b>: ${r.qty} ${esc(unitOf(r))}
-      <div class="text-xs text-gray-500">${esc(r.time)} • ${STATUS[statusOf(r)]}${r.note ? " • " + esc(r.note) : ""}</div></div>`).join("")
-      || `<p class="text-xs text-gray-400 text-center">لا توجد إرسالات اليوم</p>`;
+    mine = docs(s).reverse();
+    renderMine();
   }, fail);
+}
+
+function renderMine() {
+  $("myList").innerHTML = mine.map(r => `<div class="row"><b>${esc(r.material)}</b>: ${esc(r.qty)} ${esc(unitOf(r))}
+    <div class="text-xs text-gray-500">${esc(r.time)} • ${STATUS[statusOf(r)]}${r.note ? " • " + esc(r.note) : ""}</div>
+    ${allowWorkerEdit && r.status === "pending" ? `<div class="flex gap-2 mt-1"><button class="sm bg-amber-100" data-act="myEdit" data-id="${esc(r.id)}">تعديل</button><button class="sm bg-rose-100 text-rose-700" data-act="myDelete" data-id="${esc(r.id)}">حذف</button></div>` : ""}
+  </div>`).join("") || `<p class="text-xs text-gray-400 text-center">لا توجد إرسالات اليوم</p>`;
 }
 
 async function submit() {
@@ -337,7 +375,20 @@ function normalizePhone(value) {
   return /^[1-9]\d{9,14}$/.test(p) ? p : "";
 }
 const waUrl = (phone, text) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
-const approved = () => rangeRecords.filter(r => statusOf(r) === "approved");
+const filtered = () => rangeRecords.filter(r =>
+  (!$("fWorker").value || r.worker === $("fWorker").value) &&
+  (!$("fMaterial").value || r.material === $("fMaterial").value) &&
+  (!$("fStatus").value || statusOf(r) === $("fStatus").value));
+const approved = () => filtered().filter(r => statusOf(r) === "approved");
+function fillFilters() {
+  for (const [id, key, label] of [["fWorker", "worker", "كل العمال"], ["fMaterial", "material", "كل المواد"]]) {
+    const old = $(id).value;
+    const values = [...new Set([...rangeRecords.map(r => r[key]), old].filter(Boolean))];
+    $(id).innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    $(id).value = old;
+  }
+}
+$("fWorker").onchange = $("fMaterial").onchange = $("fStatus").onchange = () => renderReports();
 
 function buildReport() {
   const list = approved(), from = $("fromDate").value, to = $("toDate").value;
@@ -354,7 +405,7 @@ function buildReport() {
   text += `------------------------\n*📦 الإجمالي حسب المادة*\n`;
   for (const l of group(list, r => r.material).values()) text += `▪ ${l[0].material}: *${totalsText(l)}*\n`;
   text += `------------------------\n*✅ الإجمالي: ${totalsText(list)}*`;
-  const waiting = rangeRecords.filter(r => statusOf(r) === "pending").length;
+  const waiting = filtered().filter(r => statusOf(r) === "pending").length;
   if (waiting) text += `\n⚠️ سجلات غير معتمدة وغير محتسبة: ${waiting}`;
   return text;
 }
@@ -376,6 +427,7 @@ const recordHtml = r => `<div class="row">
   <div class="text-xs text-gray-500">${esc(r.material)} • ${esc(r.date)} ${esc(r.time)} • ${STATUS[statusOf(r)] || ""}${r.note ? " • " + esc(r.note) : ""}</div>
   <div class="flex gap-2 mt-1">
     ${statusOf(r) !== "approved" ? `<button class="sm bg-emerald-100 text-emerald-800" data-act="approve" data-id="${esc(r.id)}">اعتماد</button>` : ""}
+    ${statusOf(r) !== "pending" ? `<button class="sm bg-blue-100 text-blue-800" data-act="unapprove" data-id="${esc(r.id)}">إرجاع للانتظار</button>` : ""}
     ${statusOf(r) !== "rejected" ? `<button class="sm bg-gray-200" data-act="reject" data-id="${esc(r.id)}">رفض</button>` : ""}
     <button class="sm bg-amber-100 text-amber-800" data-act="edit" data-id="${esc(r.id)}">تعديل</button>
     <button class="sm bg-rose-100 text-rose-700" data-act="delete" data-id="${esc(r.id)}">حذف</button>
@@ -384,11 +436,12 @@ const empty = `<p class="text-xs text-gray-400 text-center">لا توجد بيا
 const docs = s => s.docs.map(d => ({ id: d.id, ...d.data() })).sort(byTime);
 
 function renderReports() {
+  fillFilters();
   const list = approved();
   $("totals").textContent = "الإجمالي المعتمد: " + totalsText(list);
   $("byWorker").innerHTML = [...group(list, r => r.worker)].map(([w, l]) => `<div class="row"><b>${esc(w)}</b>: ${esc(totalsText(l))}
     <div class="text-xs text-gray-500">${summaryRows(l).map(s => esc(`${s.material}: ${s.qty} ${s.unit}`)).join(" | ")}</div></div>`).join("") || empty;
-  $("rangeList").innerHTML = [...rangeRecords].reverse().map(recordHtml).join("") || empty;
+  $("rangeList").innerHTML = filtered().reverse().map(recordHtml).join("") || empty;
 }
 function loadRange() {
   const from = $("fromDate").value, to = $("toDate").value;
@@ -422,12 +475,16 @@ function startAdmin() {
   onSnapshot(collection(db, "workers"), s => {
     workers = s.docs.map(d => ({ id: d.id, ...d.data() }));
     $("workersList").innerHTML = workers.map(w => `<div class="row flex justify-between gap-2"><span>${esc(w.code)} • ${esc(w.name)}${w.active ? "" : " (موقوف)"}</span>
-      <button class="sm bg-gray-200" data-act="toggleWorker" data-id="${esc(w.id)}">${w.active ? "إيقاف" : "تفعيل"}</button></div>`).join("");
+      <span class="flex flex-wrap gap-1 justify-end">
+      <button class="sm bg-amber-100" data-act="renameWorker" data-id="${esc(w.id)}">الاسم</button>
+      <button class="sm bg-blue-100" data-act="resetWorker" data-id="${esc(w.id)}">رمز جديد</button>
+      <button class="sm bg-gray-200" data-act="toggleWorker" data-id="${esc(w.id)}">${w.active ? "إيقاف" : "تفعيل"}</button>
+      <button class="sm bg-rose-100 text-rose-700" data-act="deleteWorker" data-id="${esc(w.id)}">حذف</button></span></div>`).join("");
   }, fail);
 }
 function renderMaterials() {
   $("materialsList").innerHTML = materials.map((m, n) => `<div class="row flex justify-between gap-2"><span>${esc(m.name)} • ${esc(m.unit || "دون وحدة")}</span>
-    <button class="sm text-rose-600" data-act="removeMaterial" data-id="${n}">حذف</button></div>`).join("");
+    <span class="flex gap-1"><button class="sm bg-amber-100" data-act="editMaterial" data-id="${n}">تعديل</button><button class="sm text-rose-600" data-act="removeMaterial" data-id="${n}">حذف</button></span></div>`).join("");
 }
 // تُحذف قائمة العمال ورمز الإدارة القديمان عند أول حفظ للمواد
 const saveMaterials = list => setDoc(doc(db, "settings", "config"), { materials: list, adminPin: deleteField() }, { merge: true });
@@ -437,22 +494,64 @@ async function addWorker() {
   const name = $("newName").value.trim(), code = $("newCode").value.trim(), pass = $("newPass").value.trim();
   if (!name || !/^\d{1,8}$/.test(code) || pass.length < 6) return toast("أدخل الاسم ورقماً بالأرقام الإنجليزية ورمزاً من 6 خانات");
   if (workers.some(w => w.active && (w.name === name || w.code === code))) return toast("الاسم أو الرقم مستخدم لحساب مفعّل");
-  // تطبيق ثانوي حتى لا يخرج المدير من حسابه عند إنشاء حساب العامل
-  creator ||= initializeAuth(initializeApp(firebaseConfig, "creator"), { persistence: inMemoryPersistence });
   try {
-    const { user } = await createUserWithEmailAndPassword(creator, workerEmail(code), pass);
-    await setDoc(doc(db, "workers", user.uid), { name, code, active: true });
-    await signOut(creator);
+    await createAccount(name, code, pass);
     $("newName").value = $("newCode").value = $("newPass").value = "";
     toast("تم إنشاء الحساب");
-  } catch (err) {
-    if (err.code === "auth/email-already-in-use") return toast("هذا الرقم استُخدم سابقاً، اختر رقماً جديداً");
-    fail(err);
+  } catch (err) { accountError(err); }
+}
+// تطبيق ثانوي حتى لا يخرج المدير من حسابه عند إنشاء حساب العامل
+async function createAccount(name, code, pass) {
+  creator ||= initializeAuth(initializeApp(firebaseConfig, "creator"), { persistence: inMemoryPersistence });
+  const { user } = await createUserWithEmailAndPassword(creator, workerEmail(code), pass);
+  await setDoc(doc(db, "workers", user.uid), { name, code, active: true });
+  await signOut(creator);
+  return user.uid;
+}
+function accountError(err) {
+  if (err.code === "auth/email-already-in-use") return toast("هذا الرقم استُخدم سابقاً، اختر رقماً جديداً");
+  fail(err);
+}
+// تعديل كل سجلات العامل على دفعات
+async function updateRecords(field, value, changes) {
+  const snap = await getDocs(query(collection(db, "production_records"), where(field, "==", value)));
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    snap.docs.slice(i, i + 400).forEach(d => batch.update(record(d.id), changes));
+    await batch.commit();
   }
 }
 
+function openEditor(id) {
+  editing = id ? find(id) : null;
+  if (id && !editing) return;
+  const r = editing || { date: iso(new Date()), status: "approved" };
+  const names = [...new Set([...workers.map(w => w.name), r.worker].filter(Boolean))];
+  $("eWorker").innerHTML = `<option value="">-- اختر --</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  $("editorTitle").textContent = editing ? "تعديل السجل" : "إضافة سجل";
+  $("eWorker").value = r.worker || ""; $("eMaterial").value = r.material || ""; $("eQty").value = r.qty ?? "";
+  $("eUnit").value = r.unit || ""; $("eDate").value = r.date; $("eStatus").value = statusOf(r); $("eNote").value = r.note || "";
+  $("editor").showModal();
+}
+$("editorForm").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("eWorker").value, qty = Number($("eQty").value);
+  if (!(qty > 0)) return toast("أدخل كمية صحيحة");
+  const account = workers.find(w => w.name === name && w.active) || workers.find(w => w.name === name);
+  const data = { worker: name, material: $("eMaterial").value.trim(), unit: $("eUnit").value, qty, date: $("eDate").value,
+    status: $("eStatus").value, note: $("eNote").value.trim(), editedAt: Date.now() };
+  if (account) data.uid = account.id;
+  try {
+    if (editing) await updateDoc(record(editing.id), data);
+    else await setDoc(doc(collection(db, "production_records")), { uid: "", ...data,
+      time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }), timestamp: Date.now() });
+    $("editor").close(); toast("تم الحفظ");
+  } catch (err) { fail(err); }
+};
+$("allowEdit").onchange = e => setDoc(doc(db, "settings", "config"), { allowWorkerEdit: e.target.checked }, { merge: true }).catch(fail);
+
 const record = id => doc(db, "production_records", id);
-const find = id => [...pending, ...rangeRecords].find(r => r.id === id);
+const find = id => [...pending, ...rangeRecords, ...mine].find(r => r.id === id);
 const actions = {
   qty: v => { $("qtyInput").value = round((parseFloat($("qtyInput").value) || 0) + Number(v)); },
   addItem: () => { const i = readForm(); if (!checkItem(i)) return; draft.push(i); clearForm(); renderDraft(); $("waBox").classList.add("hidden"); },
@@ -471,9 +570,61 @@ const actions = {
       await batch.commit();
     }
   },
-  edit: async id => {
-    const value = prompt("الكمية الصحيحة:", find(id)?.qty);
-    if (Number(value) > 0) await updateDoc(record(id), { qty: Number(value) });
+  edit: openEditor,
+  newRecord: () => openEditor(),
+  closeEditor: () => $("editor").close(),
+  unapprove: id => updateDoc(record(id), { status: "pending" }),
+  // لا ننتظر الخادم هنا حتى يعمل التعديل دون إنترنت
+  myEdit: id => {
+    const r = find(id);
+    const qty = prompt("الكمية:", r.qty);
+    if (qty === null) return;
+    if (!(Number(qty) > 0)) return toast("أدخل كمية صحيحة");
+    const note = prompt("الملاحظة:", r.note || "");
+    if (note === null) return;
+    updateDoc(record(id), { qty: Number(qty), note: note.trim().slice(0, 300), editedAt: Date.now() }).catch(fail);
+    $("waBox").classList.add("hidden");
+  },
+  myDelete: id => { if (confirm("حذف سجلك؟")) { deleteDoc(record(id)).catch(fail); $("waBox").classList.add("hidden"); } },
+  changePass: async () => {
+    const old = $("oldPass").value, next = $("ownPass").value;
+    if (next.length < 6) return toast("الرمز الجديد 6 خانات على الأقل");
+    try {
+      await reauthenticateWithCredential(me, EmailAuthProvider.credential(me.email, old));
+      await updatePassword(me, next);
+      $("oldPass").value = $("ownPass").value = "";
+      toast("تم تغيير الرمز");
+    } catch (err) { console.error(err); toast("تعذر التغيير، تحقق من الرمز الحالي والإنترنت"); }
+  },
+  renameWorker: async id => {
+    const w = workers.find(x => x.id === id);
+    const name = prompt("الاسم الجديد:", w.name)?.trim();
+    if (!name || name === w.name) return;
+    if (workers.some(x => x.name === name)) return toast("الاسم مستخدم");
+    await updateDoc(doc(db, "workers", id), { name });
+    await updateRecords("worker", w.name, { worker: name });
+    toast("تم تعديل الاسم");
+  },
+  resetWorker: async id => {
+    const w = workers.find(x => x.id === id);
+    const code = prompt(`رقم عامل جديد لـ ${w.name} (غير ${w.code}):`)?.trim();
+    if (!code) return;
+    const pass = prompt("الرمز السري الجديد (6 خانات على الأقل):")?.trim();
+    if (!/^\d{1,8}$/.test(code) || !pass || pass.length < 6) return toast("الرقم أو الرمز غير صالح");
+    if (workers.some(x => x.code === code)) return toast("الرقم مستخدم");
+    try {
+      const uid = await createAccount(w.name, code, pass);
+      await updateDoc(doc(db, "workers", id), { active: false });
+      await updateRecords("uid", id, { uid });
+      await deleteDoc(doc(db, "workers", id));
+      toast("تم إصدار الحساب الجديد");
+    } catch (err) { accountError(err); }
+  },
+  deleteWorker: id => confirm("حذف حساب العامل؟ سجلاته تبقى، ورقمه لا يمكن استخدامه مجدداً.") && deleteDoc(doc(db, "workers", id)),
+  editMaterial: n => {
+    $("newMaterial").value = materials[n].name;
+    $("newUnit").value = materials[n].unit;
+    $("newMaterial").focus();
   },
   delete: id => confirm("حذف هذا السجل نهائياً؟") && deleteDoc(record(id)),
   sendNumber: () => {
@@ -486,7 +637,7 @@ const actions = {
   csvSummary: () => download(`summary_${$("fromDate").value}_${$("toDate").value}.csv`,
     [["من", "إلى", "العامل", "المادة", "الوحدة", "الكمية", "أيام الإنتاج"], ...summaryRows(approved()).map(s => [$("fromDate").value, $("toDate").value, s.worker, s.material, s.unit, s.qty, s.days])]),
   csvDetail: () => download(`details_${$("fromDate").value}_${$("toDate").value}.csv`,
-    [["التاريخ", "الوقت", "العامل", "المادة", "الوحدة", "الكمية", "الحالة", "ملاحظات"], ...rangeRecords.map(r => [r.date, r.time, r.worker, r.material, unitOf(r), Number(r.qty), STATUS[statusOf(r)], r.note])]),
+    [["التاريخ", "الوقت", "العامل", "المادة", "الوحدة", "الكمية", "الحالة", "ملاحظات"], ...filtered().map(r => [r.date, r.time, r.worker, r.material, unitOf(r), Number(r.qty), STATUS[statusOf(r)], r.note])]),
   addWorker,
   toggleWorker: id => updateDoc(doc(db, "workers", id), { active: !workers.find(w => w.id === id).active }),
   addMaterial: async () => {
