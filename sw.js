@@ -1,5 +1,5 @@
 // غيّر رقم الإصدار عند كل تحديث للملفات
-const CACHE = "daily-production-v2";
+const CACHE = "daily-production-v3";
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LOCAL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const REMOTE = [FB + "firebase-app.js", FB + "firebase-auth.js", FB + "firebase-firestore.js", "https://cdn.tailwindcss.com/"];

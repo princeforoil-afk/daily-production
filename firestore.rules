@@ -25,6 +25,33 @@ service cloud.firestore {
       allow read: if isAdmin() || isWorker();
       allow write: if isAdmin();
     }
+    match /jobs/{id} {
+      function validWork() {
+        let d = request.resource.data;
+        return d.items is list && d.items.size() <= 50
+          && d.qty is number && d.qty >= 0
+          && d.unit is string && d.unit.size() <= 20
+          && d.note is string && d.note.size() <= 500
+          && (d.start == null || d.start is number)
+          && (d.end == null || d.end is number);
+      }
+      allow read: if isAdmin() || (isWorker() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() || (isWorker() && validWork()
+        && request.resource.data.keys().hasOnly(['type','title','unit','uid','worker','items','qty','start','end','note','approved','date','created'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.worker == me().name
+        && request.resource.data.type in ['order','mix','task']
+        && request.resource.data.title is string && request.resource.data.title.size() <= 100
+        && request.resource.data.approved == false
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.created is number);
+      // العامل يعدل عمله فقط قبل إنهائه واعتماده
+      allow update: if isAdmin() || (isWorker() && validWork()
+        && resource.data.uid == request.auth.uid
+        && resource.data.approved == false && resource.data.end == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items','qty','unit','start','end','note']));
+      allow delete: if isAdmin();
+    }
     match /production_records/{id} {
       function workerCanChange() {
         return isWorker()

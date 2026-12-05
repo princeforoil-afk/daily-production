@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f172a">
-<title>متابعة الإنتاج اليومي</title>
+<title>معمل البرنس للزيوت المعدنية - متابعة الإنتاج</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.tailwindcss.com"></script>
@@ -22,7 +22,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
 <body class="text-gray-800 pb-20">
 <header class="bg-slate-900 text-white sticky top-0 z-30">
   <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
-    <div><h1 class="font-bold">متابعة الإنتاج اليومي</h1><div id="syncStatus" class="text-xs text-emerald-400"></div></div>
+    <div><h1 class="font-bold leading-tight">معمل البرنس للزيوت المعدنية</h1><div class="text-xs text-gray-300">متابعة الإنتاج اليومي</div><div id="syncStatus" class="text-xs text-emerald-400"></div></div>
     <button id="btnLogout" class="hidden sm bg-rose-600">خروج</button>
   </div>
 </header>
@@ -58,10 +58,25 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
       <button id="btnSubmit" class="btn bg-emerald-600 text-white text-lg" data-act="submit">إرسال الإنتاج للإدارة ✓</button>
       <div id="waBox" class="hidden space-y-2 text-center">
         <p id="waMsg" class="text-xs font-bold"></p>
-        <a id="waLink" target="_blank" rel="noopener" class="btn block bg-[#25D366] text-white">إرسال التفاصيل على واتساب</a>
+        <a id="waLink" target="_blank" rel="noopener" class="btn block bg-[#25D366] text-white">إرسال إلى الرقم الأول</a>
+        <a id="waLink2" target="_blank" rel="noopener" class="btn block bg-[#128C7E] text-white">إرسال إلى الرقم الثاني</a>
       </div>
     </div>
     <div class="card"><h3 class="font-bold text-sm mb-2">إرسالاتك اليوم</h3><div id="myList" class="space-y-2"></div></div>
+    <div class="card space-y-2">
+      <h3 class="font-bold text-sm">الطلبيات والتجهيز والمهام</h3>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="sm bg-blue-100 py-2" data-act="newJob" data-id="order">+ طلبية زبون</button>
+        <button class="sm bg-purple-100 py-2" data-act="newJob" data-id="mix">+ تجهيز مادة</button>
+        <button class="sm bg-amber-100 py-2" data-act="newJob" data-id="task">+ مهمة</button>
+      </div>
+      <div id="jobWaBox" class="hidden space-y-2 text-center">
+        <p class="text-xs font-bold">انتهى العمل. أرسل التفاصيل:</p>
+        <a id="jobWa" target="_blank" rel="noopener" class="btn block bg-[#25D366] text-white">إرسال إلى الرقم الأول</a>
+        <a id="jobWa2" target="_blank" rel="noopener" class="btn block bg-[#128C7E] text-white">إرسال إلى الرقم الثاني</a>
+      </div>
+      <div id="myJobs" class="space-y-2"></div>
+    </div>
     <details class="card"><summary class="font-bold text-sm">تغيير رمزي السري</summary>
       <div class="space-y-2 mt-2">
         <input id="oldPass" type="password" class="field" dir="ltr" placeholder="الرمز الحالي">
@@ -72,9 +87,10 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
   </section>
 
   <section id="adminView" class="hidden space-y-4">
-    <div class="grid grid-cols-3 gap-1 card !p-1">
+    <div class="grid grid-cols-4 gap-1 card !p-1">
       <button class="tab sm py-2" data-act="tab" data-id="reports">التقارير</button>
       <button class="tab sm py-2" data-act="tab" data-id="pending">بانتظار الاعتماد <span id="pendingCount"></span></button>
+      <button class="tab sm py-2" data-act="tab" data-id="jobs">الأعمال</button>
       <button class="tab sm py-2" data-act="tab" data-id="settings">الإعدادات</button>
     </div>
 
@@ -96,8 +112,10 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <button class="btn border-2 border-dashed border-emerald-400 text-emerald-700" data-act="newRecord">+ إضافة سجل عن عامل</button>
         <p class="text-xs text-gray-500">الإجماليات تشمل السجلات المعتمدة فقط.</p>
         <div id="totals" class="row font-extrabold"></div>
-        <input id="reportPhone" type="tel" dir="ltr" class="field" placeholder="رقم مستلم التقرير 9639xxxxxxxx">
-        <button class="btn bg-[#25D366] text-white" data-act="sendNumber">إرسال التقرير لهذا الرقم</button>
+        <input id="reportPhone" type="tel" dir="ltr" class="field" placeholder="الرقم الأول 9639xxxxxxxx">
+        <button class="btn bg-[#25D366] text-white" data-act="sendNumber" data-id="reportPhone">إرسال التقرير للرقم الأول</button>
+        <input id="reportPhone2" type="tel" dir="ltr" class="field" placeholder="الرقم الثاني">
+        <button class="btn bg-[#128C7E] text-white" data-act="sendNumber" data-id="reportPhone2">إرسال التقرير للرقم الثاني</button>
         <button class="btn bg-slate-900 text-white" data-act="sendGroup">إرسال إلى مجموعة (تختارها في واتساب)</button>
         <div class="grid grid-cols-3 gap-2">
           <button class="sm bg-gray-100 py-2" data-act="copy">نسخ التقرير</button>
@@ -112,6 +130,31 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     <div id="tab-pending" class="hidden card space-y-2">
       <button class="btn bg-emerald-600 text-white" data-act="approveAll">اعتماد الكل</button>
       <div id="pendingList" class="space-y-2"></div>
+    </div>
+
+    <div id="tab-jobs" class="hidden space-y-4">
+      <div class="card space-y-2">
+        <div class="grid grid-cols-3 gap-2">
+          <button class="sm bg-blue-100 py-2" data-act="newJob" data-id="order">+ طلبية</button>
+          <button class="sm bg-purple-100 py-2" data-act="newJob" data-id="mix">+ تجهيز مادة</button>
+          <button class="sm bg-amber-100 py-2" data-act="newJob" data-id="task">+ مهمة</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="text-xs font-bold">من<input id="jFrom" type="date" class="field"></label>
+          <label class="text-xs font-bold">إلى<input id="jTo" type="date" class="field"></label>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <select id="jType" class="field"><option value="">كل الأنواع</option><option value="order">طلبيات</option><option value="mix">تجهيز مواد</option><option value="task">مهام</option></select>
+          <select id="jWorker" class="field"></select>
+        </div>
+        <button class="btn bg-[#25D366] text-white" data-act="sendJobs" data-id="reportPhone">إرسال للرقم الأول</button>
+        <button class="btn bg-[#128C7E] text-white" data-act="sendJobs" data-id="reportPhone2">إرسال للرقم الثاني</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="sm bg-slate-900 text-white py-2" data-act="sendJobs" data-id="">إرسال إلى مجموعة</button>
+          <button class="sm bg-gray-100 py-2" data-act="csvJobs">تصدير Excel</button>
+        </div>
+      </div>
+      <div id="jobList" class="space-y-2"></div>
     </div>
 
     <div id="tab-settings" class="hidden space-y-4">
@@ -134,12 +177,14 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <div id="materialsList" class="space-y-2"></div>
       </div>
       <div class="card space-y-2">
-        <h3 class="font-bold text-sm">رقم واتساب الذي يرسل إليه العمال</h3>
-        <input id="managerPhone" type="tel" dir="ltr" class="field" placeholder="9639xxxxxxxx">
-        <button class="btn bg-slate-900 text-white" data-act="savePhone">حفظ الرقم</button>
+        <h3 class="font-bold text-sm">رقما واتساب لاستلام التقارير</h3>
+        <input id="managerPhone" type="tel" dir="ltr" class="field" placeholder="الرقم الأول 9639xxxxxxxx">
+        <input id="managerPhone2" type="tel" dir="ltr" class="field" placeholder="الرقم الثاني (اختياري)">
+        <button class="btn bg-slate-900 text-white" data-act="savePhone">حفظ الرقمين</button>
       </div>
     </div>
   </section>
+  <footer class="text-center text-xs text-gray-500 py-3">معمل البرنس للزيوت المعدنية<br>تصميم البرنامج: <b>بلال أبو سلمان</b></footer>
 </main>
 <dialog id="editor" class="rounded-2xl p-4 w-11/12 max-w-sm">
   <form id="editorForm" class="space-y-2">
@@ -156,6 +201,33 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     <button class="btn bg-emerald-600 text-white">حفظ</button>
     <button type="button" class="btn bg-gray-100" data-act="closeEditor">إلغاء</button>
   </form>
+</dialog>
+<dialog id="jobDialog" class="rounded-2xl p-4 w-11/12 max-w-sm">
+  <form id="jobForm" class="space-y-2" novalidate>
+    <h3 id="jobHeading" class="font-extrabold text-center"></h3>
+    <label id="jWorkerBox" class="block text-xs font-bold">العامل<select id="jobWorker" class="field"></select></label>
+    <label class="block text-xs font-bold"><span id="jobTitleLabel"></span><input id="jobTitle" class="field" maxlength="100" list="titleHints"></label>
+    <div id="jobOutput" class="grid grid-cols-3 gap-2">
+      <input id="jobQty" type="number" step="any" min="0" class="field col-span-2" placeholder="الكمية المجهزة">
+      <select id="jobUnit" class="field"></select>
+    </div>
+    <div id="jobItemsBox" class="space-y-2 border rounded-xl p-2">
+      <div id="jobItemsLabel" class="text-xs font-bold"></div>
+      <input id="itemName" class="field" maxlength="100" list="itemHints" placeholder="اسم المادة">
+      <div class="grid grid-cols-3 gap-2">
+        <input id="itemQty" type="number" step="any" min="0" class="field col-span-2" placeholder="الكمية">
+        <select id="itemUnit" class="field"></select>
+      </div>
+      <button type="button" class="btn border-2 border-dashed border-emerald-400 text-emerald-700" data-act="addJobItem">+ إضافة للقائمة</button>
+      <div id="jobItems" class="space-y-1"></div>
+    </div>
+    <label class="block text-xs font-bold">وقت البدء<input id="jobStart" type="datetime-local" class="field"></label>
+    <label class="block text-xs font-bold">وقت الانتهاء<input id="jobEnd" type="datetime-local" class="field"></label>
+    <textarea id="jobNote" class="field" rows="3" maxlength="500" placeholder="ملاحظات العمل"></textarea>
+    <button class="btn bg-emerald-600 text-white">حفظ</button>
+    <button type="button" class="btn bg-gray-100" data-act="closeJob">إلغاء</button>
+  </form>
+  <datalist id="titleHints"></datalist><datalist id="itemHints"></datalist>
 </dialog>
 <div id="toast" class="hidden fixed bottom-5 inset-x-4 mx-auto max-w-sm bg-slate-900 text-white text-center px-4 py-2 rounded-full text-sm font-bold z-50"></div>
 
@@ -189,7 +261,7 @@ const unitOf = r => r.unit || "بدون وحدة";
 const byTime = (a, b) => a.timestamp - b.timestamp;
 
 let me = null, profile = null, isAdmin = false;
-let materials = [], managerPhone = "", workers = [], draft = [];
+let materials = [], managerPhone = "", managerPhone2 = "", workers = [], draft = [];
 let mine = [], rangeRecords = [], pending = [];
 let today = iso(new Date());
 let stopRange = null, allowWorkerEdit = false, editing = null;
@@ -252,6 +324,8 @@ function onConfig(snap) {
   // المواد القديمة نصوص فقط، فتظهر دون وحدة حتى تحددها الإدارة
   materials = (data.materials || []).map(m => typeof m === "string" ? { name: m, unit: "" } : m);
   managerPhone = data.managerPhone || "";
+  managerPhone2 = data.managerPhone2 || "";
+  for (const id of ["managerPhone2", "reportPhone2"]) if (!$(id).value) $(id).value = managerPhone2;
   allowWorkerEdit = !!data.allowWorkerEdit;
   $("allowEdit").checked = allowWorkerEdit;
   if (!isAdmin) renderMine();
@@ -263,7 +337,7 @@ function onConfig(snap) {
 
 // ---------- العامل ----------
 const unitOptions = () => `<option value="">الوحدة</option>` + UNITS.map(u => `<option>${u}</option>`).join("");
-$("unitSelect").innerHTML = $("newUnit").innerHTML = $("eUnit").innerHTML = unitOptions();
+$("unitSelect").innerHTML = $("newUnit").innerHTML = $("eUnit").innerHTML = $("jobUnit").innerHTML = $("itemUnit").innerHTML = unitOptions();
 
 function fillMaterials() {
   const old = $("materialSelect").value;
@@ -307,6 +381,7 @@ function startWorker() {
   $("workerView").classList.remove("hidden");
   $("workerName").textContent = profile.name;
   $("todayBadge").textContent = today;
+  onSnapshot(query(collection(db, "jobs"), where("uid", "==", me.uid)), s => { myJobs = jobDocs(s); renderMyJobs(); }, fail);
   onSnapshot(query(collection(db, "production_records"), where("uid", "==", me.uid), where("date", "==", today)), s => {
     mine = docs(s).reverse();
     renderMine();
@@ -342,10 +417,10 @@ async function submit() {
     const synced = await Promise.race([saving.then(() => true), new Promise(r => setTimeout(() => r(false), 4000))]);
     if (!synced) saving.catch(fail);
 
-    let text = `*📋 إنتاج العامل: ${profile.name}*\n📅 ${day}  🕒 ${time}\n------------------------\n`;
+    let text = `*معمل البرنس للزيوت المعدنية*\n*📋 إنتاج العامل: ${profile.name}*\n📅 ${day}  🕒 ${time}\n------------------------\n`;
     items.forEach((i, n) => { text += `${n + 1}. ${i.material}: *${i.qty} ${i.unit}*\n${i.note ? `   📝 ${i.note}\n` : ""}`; });
     text += `------------------------\n*الإجمالي: ${totalsText(items)}*`;
-    $("waLink").href = waUrl(normalizePhone(managerPhone), text);
+    setWaLinks("waLink", "waLink2", text);
     $("waMsg").textContent = synced ? "تم الحفظ. اضغط الزر ثم اضغط إرسال في واتساب." : "حُفظ على الجهاز وسيُرفع عند عودة الإنترنت. لا تمسح بيانات المتصفح.";
     $("waBox").classList.remove("hidden");
     draft = []; clearForm(); renderDraft();
@@ -379,6 +454,11 @@ const filtered = () => rangeRecords.filter(r =>
   (!$("fWorker").value || r.worker === $("fWorker").value) &&
   (!$("fMaterial").value || r.material === $("fMaterial").value) &&
   (!$("fStatus").value || statusOf(r) === $("fStatus").value));
+function setWaLinks(first, second, text) {
+  $(first).href = waUrl(normalizePhone(managerPhone), text);
+  $(second).href = waUrl(normalizePhone(managerPhone2), text);
+  $(second).classList.toggle("hidden", !normalizePhone(managerPhone2));
+}
 const approved = () => filtered().filter(r => statusOf(r) === "approved");
 function fillFilters() {
   for (const [id, key, label] of [["fWorker", "worker", "كل العمال"], ["fMaterial", "material", "كل المواد"]]) {
@@ -393,7 +473,7 @@ $("fWorker").onchange = $("fMaterial").onchange = $("fStatus").onchange = () => 
 function buildReport() {
   const list = approved(), from = $("fromDate").value, to = $("toDate").value;
   if (!list.length) { toast("لا توجد سجلات معتمدة في هذه الفترة"); return ""; }
-  let text = `*📊 تقرير الإنتاج (${from === to ? from : from + " إلى " + to})*\n------------------------\n`;
+  let text = `*معمل البرنس للزيوت المعدنية*\n*📊 تقرير الإنتاج (${from === to ? from : from + " إلى " + to})*\n------------------------\n`;
   for (const [worker, l] of group(list, r => r.worker)) {
     text += `👤 *${worker}* (${totalsText(l)})\n`;
     if (from === to) l.forEach(r => { text += `   ▪ ${r.material}: *${r.qty} ${unitOf(r)}* - ${r.time}\n${r.note ? `      📝 ${r.note}\n` : ""}`; });
@@ -461,12 +541,14 @@ function setRange(kind) {
 $("fromDate").onchange = $("toDate").onchange = loadRange;
 
 function showTab(name) {
-  for (const t of ["reports", "pending", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== name);
+  for (const t of ["reports", "pending", "jobs", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== name);
   document.querySelectorAll(".tab").forEach(b => { const on = b.dataset.id === name; b.classList.toggle("bg-slate-900", on); b.classList.toggle("text-white", on); });
 }
 function startAdmin() {
   $("adminView").classList.remove("hidden");
   showTab("reports"); setRange("day");
+  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
+  $("jFrom").value = iso(weekAgo); $("jTo").value = iso(new Date()); loadJobs();
   onSnapshot(query(collection(db, "production_records"), where("status", "==", "pending")), s => {
     pending = docs(s);
     $("pendingCount").textContent = pending.length ? `(${pending.length})` : "";
@@ -514,11 +596,13 @@ function accountError(err) {
 }
 // تعديل كل سجلات العامل على دفعات
 async function updateRecords(field, value, changes) {
-  const snap = await getDocs(query(collection(db, "production_records"), where(field, "==", value)));
-  for (let i = 0; i < snap.docs.length; i += 400) {
-    const batch = writeBatch(db);
-    snap.docs.slice(i, i + 400).forEach(d => batch.update(record(d.id), changes));
-    await batch.commit();
+  for (const name of ["production_records", "jobs"]) {
+    const snap = await getDocs(query(collection(db, name), where(field, "==", value)));
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const batch = writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach(d => batch.update(doc(db, name, d.id), changes));
+      await batch.commit();
+    }
   }
 }
 
@@ -550,9 +634,190 @@ $("editorForm").onsubmit = async e => {
 };
 $("allowEdit").onchange = e => setDoc(doc(db, "settings", "config"), { allowWorkerEdit: e.target.checked }, { merge: true }).catch(fail);
 
+// ---------- الطلبيات وتجهيز المواد والمهام ----------
+const JOB = {
+  order: { name: "طلبية زبون", title: "اسم الزبون", items: "مواد الطلبية" },
+  mix: { name: "تجهيز مادة", title: "المادة المطلوب تجهيزها", items: "المواد الأولية" },
+  task: { name: "مهمة", title: "المهمة (تجهيز عبوات، غسيل...)", items: "" }
+};
+let myJobs = [], rangeJobs = [], jobItems = [], jobType = "task", jobEditing = null, stopJobs = null;
+const jobRef = id => doc(db, "jobs", id);
+const findJob = id => [...myJobs, ...rangeJobs].find(j => j.id === id);
+const when = ms => ms ? new Date(ms).toLocaleString("ar-EG", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+const toInput = ms => { if (!ms) return ""; const d = new Date(ms); return `${iso(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const fromInput = v => v ? new Date(v).getTime() : null;
+const jobState = j => j.approved ? "معتمدة" : j.end ? "منتهية" : j.start ? "قيد التنفيذ" : "لم تبدأ";
+function duration(j) {
+  if (!j.start || !j.end) return "";
+  const m = Math.round((j.end - j.start) / 60000);
+  return `${Math.floor(m / 60)} س ${m % 60} د`;
+}
+const itemText = i => `${i.name}: ${i.qty} ${i.unit}`;
+function jobText(j) {
+  let t = `*${JOB[j.type].name}: ${j.title}*\n👤 العامل: ${j.worker || "غير محدد"}\n`;
+  if (j.qty) t += `📦 الكمية المجهزة: ${j.qty} ${j.unit}\n`;
+  if (j.items.length) t += `${JOB[j.type].items}:\n` + j.items.map(i => `  ▪ ${itemText(i)}\n`).join("");
+  t += `🕒 البدء: ${when(j.start)}\n🏁 الانتهاء: ${when(j.end)}\n`;
+  if (duration(j)) t += `⏱ المدة: ${duration(j)}\n`;
+  if (j.note) t += `📝 ${j.note}\n`;
+  return t + `الحالة: ${jobState(j)}`;
+}
+const factoryText = body => `*معمل البرنس للزيوت المعدنية*\n${body}`;
+function jobHtml(j) {
+  const btn = (act, label, color) => `<button class="sm ${color}" data-act="${act}" data-id="${esc(j.id)}">${label}</button>`;
+  const canWork = !isAdmin && !j.approved && !j.end;
+  return `<div class="row"><div class="flex justify-between gap-2"><b>${JOB[j.type].name}: ${esc(j.title)}</b><span class="text-xs">${jobState(j)}</span></div>
+    <div class="text-xs text-gray-600">${isAdmin ? "العامل: " + esc(j.worker || "غير محدد") + "<br>" : ""}
+    ${j.qty ? `الكمية المجهزة: ${esc(j.qty)} ${esc(j.unit)}<br>` : ""}
+    ${j.items.map(i => esc(itemText(i))).join(" | ")}${j.items.length ? "<br>" : ""}
+    البدء: ${when(j.start)} • الانتهاء: ${when(j.end)} ${duration(j) ? "• " + duration(j) : ""}
+    ${j.note ? "<br>ملاحظات: " + esc(j.note) : ""}</div>
+    <div class="flex flex-wrap gap-2 mt-1">
+      ${canWork && !j.start ? btn("startJob", "▶ بدء", "bg-blue-100") : ""}
+      ${canWork && j.start ? btn("endJob", "✓ إنهاء", "bg-emerald-100") : ""}
+      ${canWork ? btn("editJob", "تعديل / ملاحظة", "bg-amber-100") : ""}
+      ${!isAdmin && j.end ? btn("shareJob", "واتساب", "bg-emerald-100") : ""}
+      ${isAdmin ? btn("approveJob", j.approved ? "إلغاء الاعتماد" : "اعتماد", "bg-emerald-100") + btn("editJob", "تعديل", "bg-amber-100") + btn("deleteJob", "حذف", "bg-rose-100 text-rose-700") : ""}
+    </div></div>`;
+}
+const jobDocs = s => s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.created - a.created);
+function renderMyJobs() {
+  const list = myJobs.filter(j => !j.end || j.date === today || iso(new Date(j.end)) === today);
+  $("myJobs").innerHTML = list.map(jobHtml).join("") || `<p class="text-xs text-gray-400 text-center">لا توجد أعمال حالياً</p>`;
+}
+const shownJobs = () => rangeJobs.filter(j => (!$("jType").value || j.type === $("jType").value) && (!$("jWorker").value || j.worker === $("jWorker").value));
+function renderJobs() {
+  const old = $("jWorker").value;
+  const names = [...new Set([...rangeJobs.map(j => j.worker), old].filter(Boolean))];
+  $("jWorker").innerHTML = `<option value="">كل العمال</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  $("jWorker").value = old;
+  $("jobList").innerHTML = shownJobs().map(jobHtml).join("") || empty;
+}
+function loadJobs() {
+  const from = $("jFrom").value, to = $("jTo").value;
+  stopJobs?.(); rangeJobs = []; renderJobs();
+  if (!from || !to || from > to) return toast("تحقق من التاريخين");
+  stopJobs = onSnapshot(query(collection(db, "jobs"), where("date", ">=", from), where("date", "<=", to)),
+    s => { rangeJobs = jobDocs(s); renderJobs(); }, fail);
+}
+$("jFrom").onchange = $("jTo").onchange = loadJobs;
+$("jType").onchange = $("jWorker").onchange = renderJobs;
+
+function renderJobItems() {
+  $("jobItems").innerHTML = jobItems.map((i, n) => `<div class="row flex justify-between gap-2"><span>${esc(itemText(i))}</span>
+    <button type="button" class="sm text-rose-600" data-act="removeJobItem" data-id="${n}">حذف</button></div>`).join("");
+}
+// تعيد false إذا كانت هناك مادة ناقصة البيانات
+function takeItem() {
+  const name = $("itemName").value.trim(), qtyText = $("itemQty").value, unit = $("itemUnit").value;
+  if (!name && !qtyText) return true;
+  if (!name || !(Number(qtyText) > 0) || !unit) { toast("أكمل اسم المادة وكميتها ووحدتها"); return false; }
+  if (jobItems.length >= 50) { toast("الحد الأقصى 50 مادة"); return false; }
+  jobItems.push({ name, qty: Number(qtyText), unit });
+  $("itemName").value = $("itemQty").value = $("itemUnit").value = "";
+  renderJobItems();
+  return true;
+}
+$("itemName").onchange = () => { const u = materials.find(m => m.name === $("itemName").value)?.unit; if (u) $("itemUnit").value = u; };
+function openJob(type, id) {
+  jobEditing = id ? findJob(id) : null;
+  if (id && !jobEditing) return;
+  const j = jobEditing || { type, items: [] };
+  jobType = j.type; jobItems = j.items.map(i => ({ ...i }));
+  $("jobForm").reset();
+  $("jobHeading").textContent = JOB[jobType].name;
+  $("jobTitleLabel").textContent = JOB[jobType].title;
+  $("jobItemsLabel").textContent = JOB[jobType].items;
+  $("jobItemsBox").classList.toggle("hidden", jobType === "task");
+  $("jobOutput").classList.toggle("hidden", jobType !== "mix");
+  $("jWorkerBox").classList.toggle("hidden", !isAdmin);
+  $("jobWorker").innerHTML = `<option value="">-- اختر العامل --</option>` + workers.filter(w => w.active || w.id === j.uid)
+    .map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join("");
+  $("jobWorker").value = j.uid || "";
+  // العامل لا يغير اسم الزبون أو العمل بعد إنشائه
+  for (const el of ["jobTitle", "jobStart"]) $(el).disabled = false;
+  $("jobTitle").disabled = !isAdmin && !!jobEditing;
+  $("jobTitle").value = j.title || ""; $("jobQty").value = j.qty || ""; $("jobUnit").value = j.unit || "";
+  $("jobStart").value = toInput(j.start); $("jobEnd").value = toInput(j.end); $("jobNote").value = j.note || "";
+  const hints = list => list.map(v => `<option value="${esc(v)}"></option>`).join("");
+  const names = materials.map(m => m.name);
+  $("titleHints").innerHTML = hints(jobType === "mix" ? names : jobType === "task" ? ["تجهيز عبوات", "غسيل", "تنظيف", "تعبئة", "تحميل", "صيانة"] : []);
+  $("itemHints").innerHTML = hints([...new Set([...names, ...[...myJobs, ...rangeJobs].flatMap(x => x.items.map(i => i.name))])]);
+  renderJobItems();
+  $("jobDialog").showModal();
+}
+// لا ننتظر الخادم حتى يعمل الحفظ دون إنترنت
+const saveJob = (ref, data) => updateDoc(ref, data).catch(fail);
+function offerShare(job) {
+  setWaLinks("jobWa", "jobWa2", factoryText(jobText(job)));
+  $("jobWaBox").classList.remove("hidden");
+}
+$("jobForm").onsubmit = e => {
+  e.preventDefault();
+  if (jobType !== "task" && !takeItem()) return;
+  const title = $("jobTitle").value.trim();
+  if (!title) return toast("أدخل " + JOB[jobType].title);
+  if (jobType !== "task" && !jobItems.length) return toast("أضف مادة واحدة على الأقل");
+  const qty = Number($("jobQty").value) || 0, unit = qty ? $("jobUnit").value : "";
+  if (qty < 0 || (qty && !unit)) return toast("اختر وحدة الكمية المجهزة");
+  const uid = isAdmin ? $("jobWorker").value : me.uid;
+  const worker = isAdmin ? workers.find(w => w.id === uid)?.name : profile.name;
+  if (!worker) return toast("اختر العامل");
+  let start = fromInput($("jobStart").value);
+  const end = fromInput($("jobEnd").value);
+  // العامل الذي ينشئ العمل دون تحديد وقت يبدأ الآن، وما تنشئه الإدارة يبقى دون بدء
+  if (!jobEditing && !isAdmin && !start) start = Date.now();
+  if (end && (!start || end < start)) return toast("وقت الانتهاء يجب أن يكون بعد وقت البدء");
+  const changes = { items: jobItems, qty, start, end, note: $("jobNote").value.trim() };
+  let job;
+  if (jobEditing) {
+    const extra = isAdmin ? { title, unit, uid, worker } : {};
+    if (!isAdmin) changes.unit = unit || jobEditing.unit;
+    job = { ...jobEditing, ...changes, ...extra };
+    saveJob(jobRef(jobEditing.id), { ...changes, ...extra });
+  } else {
+    job = { type: jobType, title, unit, uid, worker, ...changes, approved: false, date: iso(new Date()), created: Date.now() };
+    setDoc(doc(collection(db, "jobs")), job).catch(fail);
+  }
+  $("jobDialog").close();
+  toast("تم الحفظ");
+  if (!isAdmin && job.end) offerShare(job);
+};
+function jobsReport() {
+  const list = shownJobs();
+  if (!list.length) { toast("لا توجد أعمال في هذه الفترة"); return ""; }
+  const from = $("jFrom").value, to = $("jTo").value;
+  return factoryText(`*تقرير الأعمال (${from === to ? from : from + " إلى " + to})*\n------------------------\n` + [...list].reverse().map(jobText).join("\n------------------------\n"));
+}
+
 const record = id => doc(db, "production_records", id);
 const find = id => [...pending, ...rangeRecords, ...mine].find(r => r.id === id);
 const actions = {
+  newJob: type => openJob(type),
+  editJob: id => openJob(null, id),
+  closeJob: () => $("jobDialog").close(),
+  addJobItem: () => takeItem(),
+  removeJobItem: n => { jobItems.splice(Number(n), 1); renderJobItems(); },
+  startJob: id => saveJob(jobRef(id), { start: Date.now() }),
+  endJob: id => {
+    const j = findJob(id);
+    if (!confirm("إنهاء العمل الآن؟")) return;
+    const end = Math.max(Date.now(), j.start);
+    saveJob(jobRef(id), { end });
+    offerShare({ ...j, end });
+  },
+  shareJob: id => offerShare(findJob(id)),
+  approveJob: id => saveJob(jobRef(id), { approved: !findJob(id).approved }),
+  deleteJob: id => confirm("حذف هذا العمل نهائياً؟") && deleteDoc(jobRef(id)),
+  sendJobs: field => {
+    const phone = field ? normalizePhone($(field).value) : "";
+    if (field && !phone) return toast("احفظ الرقم أو اكتبه في تبويب التقارير");
+    const text = jobsReport(); if (text) window.open(waUrl(phone, text), "_blank");
+  },
+  csvJobs: () => download(`jobs_${$("jFrom").value}_${$("jTo").value}.csv`,
+    [["التاريخ", "النوع", "الزبون / المادة / المهمة", "العامل", "الكمية المجهزة", "الوحدة", "المواد", "البدء", "الانتهاء", "المدة بالدقائق", "الحالة", "ملاحظات"],
+      ...shownJobs().map(j => [j.date, JOB[j.type].name, j.title, j.worker, j.qty || "", j.unit, j.items.map(itemText).join(" | "),
+        toInput(j.start).replace("T", " "), toInput(j.end).replace("T", " "), j.start && j.end ? Math.round((j.end - j.start) / 60000) : "", jobState(j), j.note])]),
   qty: v => { $("qtyInput").value = round((parseFloat($("qtyInput").value) || 0) + Number(v)); },
   addItem: () => { const i = readForm(); if (!checkItem(i)) return; draft.push(i); clearForm(); renderDraft(); $("waBox").classList.add("hidden"); },
   removeItem: n => { draft.splice(Number(n), 1); renderDraft(); },
@@ -627,8 +892,8 @@ const actions = {
     $("newMaterial").focus();
   },
   delete: id => confirm("حذف هذا السجل نهائياً؟") && deleteDoc(record(id)),
-  sendNumber: () => {
-    const phone = normalizePhone($("reportPhone").value);
+  sendNumber: field => {
+    const phone = normalizePhone($(field).value);
     if (!phone) return toast("اكتب الرقم مع رمز الدولة");
     const text = buildReport(); if (text) window.open(waUrl(phone, text), "_blank");
   },
@@ -649,10 +914,13 @@ const actions = {
   },
   removeMaterial: n => confirm("حذف المادة؟") && saveMaterials(materials.filter((_, i) => i !== Number(n))),
   savePhone: async () => {
-    const phone = normalizePhone($("managerPhone").value);
-    if (!phone) return toast("اكتب الرقم مع رمز الدولة");
-    await setDoc(doc(db, "settings", "config"), { managerPhone: phone }, { merge: true });
-    $("managerPhone").value = $("reportPhone").value = phone; toast("تم حفظ الرقم");
+    const first = normalizePhone($("managerPhone").value);
+    const raw = $("managerPhone2").value.trim(), second = normalizePhone(raw);
+    if (!first || (raw && !second)) return toast("اكتب الرقم مع رمز الدولة");
+    await setDoc(doc(db, "settings", "config"), { managerPhone: first, managerPhone2: second }, { merge: true });
+    $("managerPhone").value = $("reportPhone").value = first;
+    $("managerPhone2").value = $("reportPhone2").value = second;
+    toast("تم حفظ الأرقام");
   },
   copyLink: async () => { await navigator.clipboard.writeText(location.origin + location.pathname); toast("تم نسخ الرابط"); }
 };
