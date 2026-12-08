@@ -33,24 +33,36 @@ service cloud.firestore {
           && d.unit is string && d.unit.size() <= 20
           && d.note is string && d.note.size() <= 500
           && (d.start == null || d.start is number)
-          && (d.end == null || d.end is number);
+          && (d.end == null || d.end is number)
+          && d.get('reason', '') is string && d.get('reason', '').size() <= 200
+          && d.get('recipeId', '') is string && d.get('recipeId', '').size() <= 40;
       }
       allow read: if isAdmin() || (isWorker() && resource.data.uid == request.auth.uid);
       allow create: if isAdmin() || (isWorker() && validWork()
-        && request.resource.data.keys().hasOnly(['type','title','unit','uid','worker','items','qty','start','end','note','approved','date','created'])
+        && request.resource.data.keys().hasOnly(['type','title','unit','uid','worker','items','qty','start','end','note','approved','status','recipeId','date','created'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.worker == me().name
         && request.resource.data.type in ['order','mix','task']
         && request.resource.data.title is string && request.resource.data.title.size() <= 100
         && request.resource.data.approved == false
+        && request.resource.data.status in ['accepted','started','done']
         && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && request.resource.data.created is number);
-      // العامل يعدل عمله فقط قبل إنهائه واعتماده
+      // العامل يقبل أو يرفض ويحدد البدء والانتهاء ويعدل عمله قبل الاعتماد فقط
       allow update: if isAdmin() || (isWorker() && validWork()
         && resource.data.uid == request.auth.uid
-        && resource.data.approved == false && resource.data.end == null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items','qty','unit','start','end','note']));
+        && resource.data.get('status', 'accepted') in ['assigned','accepted','started','rejected']
+        && request.resource.data.get('status', 'accepted') in ['accepted','declined','started','done']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items','qty','unit','start','end','note','status','reason','recipeId']));
       allow delete: if isAdmin();
+    }
+    match /orders/{id} { allow read, write: if isAdmin(); }
+    match /stock/{id} { allow read, write: if isAdmin(); }
+    match /stock_moves/{id} { allow read, write: if isAdmin(); }
+    match /counters/{id} { allow read, write: if isAdmin(); }
+    match /recipes/{id} {
+      allow read: if isAdmin() || isWorker();
+      allow write: if isAdmin();
     }
     match /production_records/{id} {
       function workerCanChange() {

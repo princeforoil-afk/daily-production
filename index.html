@@ -22,7 +22,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
 <body class="text-gray-800 pb-20">
 <header class="bg-slate-900 text-white sticky top-0 z-30">
   <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
-    <div><h1 class="font-bold leading-tight">معمل البرنس للزيوت المعدنية</h1><div class="text-xs text-gray-300">متابعة الإنتاج اليومي</div><div id="syncStatus" class="text-xs text-emerald-400"></div></div>
+    <div class="flex items-center gap-2"><img src="icon-192.png" alt="" class="w-11 h-11 rounded-lg bg-white"><div><h1 class="font-bold leading-tight">معمل البرنس للزيوت المعدنية</h1><div class="text-xs text-gray-300">متابعة الإنتاج اليومي</div><div id="syncStatus" class="text-xs text-emerald-400"></div></div></div>
     <button id="btnLogout" class="hidden sm bg-rose-600">خروج</button>
   </div>
 </header>
@@ -31,6 +31,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
   <p id="loading" class="text-center text-gray-500">جاري التحميل...</p>
 
   <form id="loginForm" class="hidden card space-y-3">
+    <img src="icon-512.png" alt="Prince Mineral Oils" class="w-32 h-32 mx-auto">
     <h2 class="font-extrabold text-lg text-center">تسجيل الدخول</h2>
     <input id="loginUser" class="field" dir="ltr" autocomplete="username" placeholder="رقم العامل أو بريد الإدارة" required>
     <input id="loginPass" class="field" dir="ltr" type="password" autocomplete="current-password" placeholder="الرمز السري" required>
@@ -64,12 +65,9 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     </div>
     <div class="card"><h3 class="font-bold text-sm mb-2">إرسالاتك اليوم</h3><div id="myList" class="space-y-2"></div></div>
     <div class="card space-y-2">
-      <h3 class="font-bold text-sm">الطلبيات والتجهيز والمهام</h3>
-      <div class="grid grid-cols-3 gap-2">
-        <button class="sm bg-blue-100 py-2" data-act="newJob" data-id="order">+ طلبية زبون</button>
-        <button class="sm bg-purple-100 py-2" data-act="newJob" data-id="mix">+ تجهيز مادة</button>
-        <button class="sm bg-amber-100 py-2" data-act="newJob" data-id="task">+ مهمة</button>
-      </div>
+      <h3 class="font-bold text-sm">الطلبيات والتجهيز والمهام <span id="jobAlert" class="text-rose-600"></span></h3>
+      <button class="sm bg-gray-100 py-2" data-act="enableAlerts">🔔 تفعيل تنبيهات المهام</button>
+      <button class="btn bg-purple-100" data-act="newJob" data-id="mix">+ تجهيز مادة (مع الإضافات)</button>
       <div id="jobWaBox" class="hidden space-y-2 text-center">
         <p class="text-xs font-bold">انتهى العمل. أرسل التفاصيل:</p>
         <a id="jobWa" target="_blank" rel="noopener" class="btn block bg-[#25D366] text-white">إرسال إلى الرقم الأول</a>
@@ -90,7 +88,10 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     <div class="grid grid-cols-4 gap-1 card !p-1">
       <button class="tab sm py-2" data-act="tab" data-id="reports">التقارير</button>
       <button class="tab sm py-2" data-act="tab" data-id="pending">بانتظار الاعتماد <span id="pendingCount"></span></button>
-      <button class="tab sm py-2" data-act="tab" data-id="jobs">الأعمال</button>
+      <button class="tab sm py-2" data-act="tab" data-id="jobs">الأعمال <span id="jobsBadge"></span></button>
+      <button class="tab sm py-2" data-act="tab" data-id="orders">الطلبيات <span id="ordersBadge" class="text-rose-600"></span></button>
+      <button class="tab sm py-2" data-act="tab" data-id="stock">المخزون <span id="stockBadge" class="text-rose-600"></span></button>
+      <button class="tab sm py-2" data-act="tab" data-id="recipes">الوصفات</button>
       <button class="tab sm py-2" data-act="tab" data-id="settings">الإعدادات</button>
     </div>
 
@@ -135,7 +136,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     <div id="tab-jobs" class="hidden space-y-4">
       <div class="card space-y-2">
         <div class="grid grid-cols-3 gap-2">
-          <button class="sm bg-blue-100 py-2" data-act="newJob" data-id="order">+ طلبية</button>
+          
           <button class="sm bg-purple-100 py-2" data-act="newJob" data-id="mix">+ تجهيز مادة</button>
           <button class="sm bg-amber-100 py-2" data-act="newJob" data-id="task">+ مهمة</button>
         </div>
@@ -143,7 +144,8 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
           <label class="text-xs font-bold">من<input id="jFrom" type="date" class="field"></label>
           <label class="text-xs font-bold">إلى<input id="jTo" type="date" class="field"></label>
         </div>
-        <div class="grid grid-cols-2 gap-2 text-sm">
+        <div class="grid grid-cols-3 gap-2 text-sm">
+          <select id="jStatus" class="field"></select>
           <select id="jType" class="field"><option value="">كل الأنواع</option><option value="order">طلبيات</option><option value="mix">تجهيز مواد</option><option value="task">مهام</option></select>
           <select id="jWorker" class="field"></select>
         </div>
@@ -154,7 +156,49 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
           <button class="sm bg-gray-100 py-2" data-act="csvJobs">تصدير Excel</button>
         </div>
       </div>
+      <div class="card space-y-2">
+        <h3 class="font-bold text-sm">تتبع دفعة</h3>
+        <div class="flex gap-2"><input id="batchQ" dir="ltr" class="field" placeholder="B-261208-001"><button class="sm bg-slate-900 text-white px-4" data-act="searchBatch">بحث</button></div>
+        <div id="batchResult" class="space-y-2"></div>
+      </div>
       <div id="jobList" class="space-y-2"></div>
+    </div>
+
+    <div id="tab-orders" class="hidden space-y-4">
+      <div class="card space-y-2">
+        <button class="btn bg-slate-900 text-white" data-act="newOrder">+ طلبية زبون جديدة</button>
+        <select id="oFilter" class="field">
+          <option value="active">الجارية</option><option value="late">المتأخرة</option><option value="new">جديدة</option><option value="prep">قيد التجهيز</option>
+          <option value="ready">جاهزة</option><option value="delivered">سُلّمت</option><option value="cancelled">ملغاة</option><option value="">الكل</option>
+        </select>
+      </div>
+      <div id="orderList" class="space-y-2"></div>
+    </div>
+
+    <div id="tab-stock" class="hidden space-y-4">
+      <div class="card space-y-2">
+        <h3 class="font-bold text-sm">إضافة صنف للمخزون</h3>
+        <input id="sName" class="field" maxlength="100" list="itemHints" placeholder="اسم الصنف (مثل: زيت أساس)">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="sKind" class="field"><option value="raw">مادة أولية</option><option value="product">منتج جاهز</option></select>
+          <select id="sUnit" class="field"></select>
+          <input id="sQty" type="number" step="any" min="0" class="field" placeholder="الرصيد الحالي">
+          <input id="sMin" type="number" step="any" min="0" class="field" placeholder="حد التنبيه">
+        </div>
+        <button class="btn bg-slate-900 text-white" data-act="addStock">إضافة</button>
+        <p class="text-xs text-gray-500">اسم الصنف هنا يجب أن يطابق الاسم الذي يكتبه العامل. تُخصم المواد الأولية عند اعتماد التجهيز، وتُضاف المنتجات الجاهزة.</p>
+      </div>
+      <button class="btn bg-purple-100" data-act="stockFromMaterials">إنشاء أصناف المخزون من قائمة المواد (التي لها وحدة)</button>
+      <div class="card"><h3 class="font-bold text-sm mb-2">أرصدة المخزون</h3><div id="stockList" class="space-y-2"></div></div>
+      <details class="card"><summary class="font-bold text-sm">آخر حركات المخزون</summary><div id="moveList" class="space-y-1 mt-2"></div></details>
+    </div>
+
+    <div id="tab-recipes" class="hidden space-y-4">
+      <div class="card space-y-2">
+        <button class="btn bg-slate-900 text-white" data-act="newRecipe">+ وصفة جديدة</button>
+        <p class="text-xs text-gray-500">يمكنك أيضاً حفظ وصفة من تجهيز منفذ بزر "حفظ كوصفة". العامل يرى الوصفات ويختار منها عند التجهيز.</p>
+      </div>
+      <div id="recipeList" class="space-y-2"></div>
     </div>
 
     <div id="tab-settings" class="hidden space-y-4">
@@ -174,6 +218,12 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <h3 class="font-bold text-sm">المواد ووحداتها</h3>
         <div class="grid grid-cols-3 gap-2"><input id="newMaterial" class="field col-span-2" placeholder="اسم المادة"><select id="newUnit" class="field"></select></div>
         <button class="btn bg-slate-900 text-white" data-act="addMaterial">إضافة أو تحديث المادة</button>
+        <button class="btn bg-purple-100" data-act="importMaterials">استيراد قائمة المواد الجاهزة (129 مادة)</button>
+        <textarea id="bulkMaterials" class="field" rows="3" placeholder="أو الصق أسماء مواد، كل مادة في سطر"></textarea>
+        <button class="btn bg-slate-900 text-white" data-act="bulkMaterials">إضافة المواد المكتوبة</button>
+        <p id="matCount" class="text-xs text-gray-500"></p>
+        <input id="matFilter" class="field" placeholder="بحث في المواد">
+        <label class="text-xs font-bold flex gap-2 items-center"><input id="matNoUnit" type="checkbox"> دون وحدة فقط</label>
         <div id="materialsList" class="space-y-2"></div>
       </div>
       <div class="card space-y-2">
@@ -202,10 +252,61 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     <button type="button" class="btn bg-gray-100" data-act="closeEditor">إلغاء</button>
   </form>
 </dialog>
+<dialog id="orderDialog" class="rounded-2xl p-4 w-11/12 max-w-sm">
+  <form id="orderForm" class="space-y-2" novalidate>
+    <h3 class="font-extrabold text-center">طلبية زبون</h3>
+    <input id="oCustomer" class="field" maxlength="100" placeholder="اسم الزبون">
+    <div class="grid grid-cols-2 gap-2">
+      <label class="text-xs font-bold">تاريخ التسليم المطلوب<input id="oDue" type="date" class="field"></label>
+      <label class="text-xs font-bold">الأولوية<select id="oPriority" class="field"><option value="normal">عادية</option><option value="urgent">عاجلة</option></select></label>
+    </div>
+    <div class="space-y-2 border rounded-xl p-2">
+      <div class="text-xs font-bold">المواد المطلوبة</div>
+      <input id="oItemName" class="field" maxlength="100" list="itemHints" placeholder="اسم المنتج">
+      <div class="grid grid-cols-3 gap-2">
+        <input id="oItemQty" type="number" step="any" min="0" class="field col-span-2" placeholder="الكمية">
+        <select id="oItemUnit" class="field"></select>
+      </div>
+      <button type="button" class="btn border-2 border-dashed border-emerald-400 text-emerald-700" data-act="addOItem">+ إضافة للقائمة</button>
+      <div id="oItems" class="space-y-1"></div>
+    </div>
+    <textarea id="oNote" class="field" rows="2" maxlength="300" placeholder="ملاحظات"></textarea>
+    <button class="btn bg-emerald-600 text-white">حفظ الطلبية</button>
+    <button type="button" class="btn bg-gray-100" data-act="closeOrder">إلغاء</button>
+  </form>
+</dialog>
+<dialog id="recipeDialog" class="rounded-2xl p-4 w-11/12 max-w-sm">
+  <form id="recipeForm" class="space-y-2" novalidate>
+    <h3 class="font-extrabold text-center">وصفة منتج</h3>
+    <input id="rName" class="field" maxlength="100" placeholder="اسم المنتج (مثل: زيت 20W50)">
+    <div class="grid grid-cols-3 gap-2">
+      <input id="rQty" type="number" step="any" min="0" class="field col-span-2" placeholder="حجم الدفعة المرجعية">
+      <select id="rUnit" class="field"></select>
+    </div>
+    <div class="space-y-2 border rounded-xl p-2">
+      <div class="text-xs font-bold">المواد لهذه الدفعة</div>
+      <input id="rItemName" class="field" maxlength="100" list="itemHints" placeholder="اسم المادة">
+      <div class="grid grid-cols-3 gap-2">
+        <input id="rItemQty" type="number" step="any" min="0" class="field col-span-2" placeholder="الكمية">
+        <select id="rItemUnit" class="field"></select>
+      </div>
+      <button type="button" class="btn border-2 border-dashed border-emerald-400 text-emerald-700" data-act="addRItem">+ إضافة للقائمة</button>
+      <div id="rItems" class="space-y-1"></div>
+    </div>
+    <input id="rNote" class="field" maxlength="300" placeholder="ملاحظة (اختياري)">
+    <button class="btn bg-emerald-600 text-white">حفظ الوصفة</button>
+    <button type="button" class="btn bg-gray-100" data-act="closeRecipe">إلغاء</button>
+  </form>
+</dialog>
 <dialog id="jobDialog" class="rounded-2xl p-4 w-11/12 max-w-sm">
   <form id="jobForm" class="space-y-2" novalidate>
     <h3 id="jobHeading" class="font-extrabold text-center"></h3>
     <label id="jWorkerBox" class="block text-xs font-bold">العامل<select id="jobWorker" class="field"></select></label>
+    <div id="jobPlanBox" class="grid grid-cols-2 gap-2">
+      <label class="text-xs font-bold">الأولوية<select id="jobPriority" class="field"><option value="normal">عادية</option><option value="urgent">عاجلة</option></select></label>
+      <label class="text-xs font-bold">الموعد النهائي<input id="jobDue" type="datetime-local" class="field"></label>
+    </div>
+    <label id="recipeBox" class="block text-xs font-bold">الوصفة (اختياري)<select id="jobRecipe" class="field"></select></label>
     <label class="block text-xs font-bold"><span id="jobTitleLabel"></span><input id="jobTitle" class="field" maxlength="100" list="titleHints"></label>
     <div id="jobOutput" class="grid grid-cols-3 gap-2">
       <input id="jobQty" type="number" step="any" min="0" class="field col-span-2" placeholder="الكمية المجهزة">
@@ -234,7 +335,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, increment, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCNXh2eJk6sCh8vLk0pczbQNVC4sLWRFM4",
@@ -264,7 +365,7 @@ let me = null, profile = null, isAdmin = false;
 let materials = [], managerPhone = "", managerPhone2 = "", workers = [], draft = [];
 let mine = [], rangeRecords = [], pending = [];
 let today = iso(new Date());
-let stopRange = null, allowWorkerEdit = false, editing = null;
+let stopRange = null, allowWorkerEdit = false, editing = null, stockNames = [];
 
 let toastTimer;
 function toast(msg) {
@@ -315,6 +416,7 @@ onAuthStateChanged(auth, async user => {
   $("loginForm").classList.add("hidden");
   $("btnLogout").classList.remove("hidden");
   onSnapshot(doc(db, "settings", "config"), onConfig, fail);
+  onSnapshot(collection(db, "recipes"), s => { recipes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "ar")); onRecipes(); }, fail);
   isAdmin ? startAdmin() : startWorker();
 });
 $("btnLogout").onclick = () => signOut(auth);
@@ -327,6 +429,7 @@ function onConfig(snap) {
   managerPhone2 = data.managerPhone2 || "";
   for (const id of ["managerPhone2", "reportPhone2"]) if (!$(id).value) $(id).value = managerPhone2;
   allowWorkerEdit = !!data.allowWorkerEdit;
+  stockNames = data.stockNames || [];
   $("allowEdit").checked = allowWorkerEdit;
   if (!isAdmin) renderMine();
   for (const id of ["managerPhone", "reportPhone"]) if (!$(id).value) $(id).value = managerPhone;
@@ -337,7 +440,7 @@ function onConfig(snap) {
 
 // ---------- العامل ----------
 const unitOptions = () => `<option value="">الوحدة</option>` + UNITS.map(u => `<option>${u}</option>`).join("");
-$("unitSelect").innerHTML = $("newUnit").innerHTML = $("eUnit").innerHTML = $("jobUnit").innerHTML = $("itemUnit").innerHTML = unitOptions();
+$("unitSelect").innerHTML = $("newUnit").innerHTML = $("eUnit").innerHTML = $("jobUnit").innerHTML = $("itemUnit").innerHTML = $("sUnit").innerHTML = $("rUnit").innerHTML = $("rItemUnit").innerHTML = $("oItemUnit").innerHTML = unitOptions();
 
 function fillMaterials() {
   const old = $("materialSelect").value;
@@ -381,7 +484,12 @@ function startWorker() {
   $("workerView").classList.remove("hidden");
   $("workerName").textContent = profile.name;
   $("todayBadge").textContent = today;
-  onSnapshot(query(collection(db, "jobs"), where("uid", "==", me.uid)), s => { myJobs = jobDocs(s); renderMyJobs(); }, fail);
+  onSnapshot(query(collection(db, "jobs"), where("uid", "==", me.uid)), s => {
+    const before = myJobs.filter(j => stateOf(j) === "assigned").length, first = !myJobsLoaded;
+    myJobs = jobDocs(s); myJobsLoaded = true; renderMyJobs();
+    const now = myJobs.filter(j => stateOf(j) === "assigned");
+    if (!first && now.length > before) { toast("وصلتك مهمة جديدة من الإدارة"); notifyUser("وصلتك مهمة جديدة", now[0].title); }
+  }, fail);
   onSnapshot(query(collection(db, "production_records"), where("uid", "==", me.uid), where("date", "==", today)), s => {
     mine = docs(s).reverse();
     renderMine();
@@ -541,13 +649,20 @@ function setRange(kind) {
 $("fromDate").onchange = $("toDate").onchange = loadRange;
 
 function showTab(name) {
-  for (const t of ["reports", "pending", "jobs", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== name);
+  for (const t of ["reports", "pending", "jobs", "orders", "stock", "recipes", "settings"]) $("tab-" + t).classList.toggle("hidden", t !== name);
   document.querySelectorAll(".tab").forEach(b => { const on = b.dataset.id === name; b.classList.toggle("bg-slate-900", on); b.classList.toggle("text-white", on); });
 }
 function startAdmin() {
   $("adminView").classList.remove("hidden");
   showTab("reports"); setRange("day");
-  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
+  onSnapshot(collection(db, "orders"), s => {
+    orders = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.priority === "urgent") - (a.priority === "urgent") || (a.due || "9999").localeCompare(b.due || "9999"));
+    renderOrders();
+  }, fail);
+  onSnapshot(query(collection(db, "jobs"), where("orderId", ">", "")), s => { orderJobs = jobDocs(s); renderOrders(); }, fail);
+  onSnapshot(collection(db, "stock"), s => { stock = s.docs.map(d => ({ id: d.id, ...d.data() })); renderStock(); }, fail);
+  onSnapshot(query(collection(db, "stock_moves"), orderBy("timestamp", "desc"), limit(60)), s => { moves = s.docs.map(d => d.data()); renderMoves(); }, fail);
+  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 29);
   $("jFrom").value = iso(weekAgo); $("jTo").value = iso(new Date()); loadJobs();
   onSnapshot(query(collection(db, "production_records"), where("status", "==", "pending")), s => {
     pending = docs(s);
@@ -556,17 +671,34 @@ function startAdmin() {
   }, fail);
   onSnapshot(collection(db, "workers"), s => {
     workers = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    $("workersList").innerHTML = workers.map(w => `<div class="row flex justify-between gap-2"><span>${esc(w.code)} • ${esc(w.name)}${w.active ? "" : " (موقوف)"}</span>
+    $("workersList").innerHTML = workers.map(w => `<div class="row flex justify-between gap-2"><span>${esc(w.code)} • ${esc(w.name)}${w.phone ? " 📱" : ""}${w.active ? "" : " (موقوف)"}</span>
       <span class="flex flex-wrap gap-1 justify-end">
       <button class="sm bg-amber-100" data-act="renameWorker" data-id="${esc(w.id)}">الاسم</button>
+      <button class="sm bg-green-100" data-act="workerPhone" data-id="${esc(w.id)}">📱 الرقم</button>
       <button class="sm bg-blue-100" data-act="resetWorker" data-id="${esc(w.id)}">رمز جديد</button>
       <button class="sm bg-gray-200" data-act="toggleWorker" data-id="${esc(w.id)}">${w.active ? "إيقاف" : "تفعيل"}</button>
       <button class="sm bg-rose-100 text-rose-700" data-act="deleteWorker" data-id="${esc(w.id)}">حذف</button></span></div>`).join("");
   }, fail);
 }
+const RAW_RE = /^(KIMYA|KATKISI)|أساس|SN\s?\d|صبغ|ميتانول|بنزوات|سيلكات|مانع رغوة|مواد إضافات|ميغ|كات وسط/i;
+const DEFAULT_MATERIALS = ["KATKISI", "KIMYA ACTICIDEEF", "KIMYA C0125", "KIMYA C0133", "KIMYA C0400", "KIMYA C0510", "KIMYA C0700", "KIMYA D2005", "KIMYA D2010", "KIMYA E1025", "KIMYA E1070", "KIMYA G3000", "KIMYA H5005", "KIMYA RF6069", "KIMYA V0100s", "KIMYA V0500s", "اكسترا 20/50 لتر 6", "20W50 روكس", "زيت SN300", "زيت أساس احمر عراقي سادة", "زيت اصفهان 500", "زيت روكس 15/40", "زيت روكس 50", "شيتا لايف 10/40", "شيتا لايف 180كغ عيار 60", "شيتا لايف عيار 15/40", "شيتا لايف عيار 20/50", "شيتا لايف عيار 46", "شيتا لايف عيار 50", "شيتا لايف عيار 68", "شيلد عيار 40", "عراقي عيار 60", "فلترا 15/40", "فيكون عيار 50", "فيلترا 15/40", "فيلترا 180كغ عيار 20/50", "فيلترا 180كغ عيار 50", "كينغ 46 KING", "لوبر 15/40", "لوبر 60", "مزج عيار 50 أصفر", "ميتانول إضافات ماء وكالة", "نورس 180كغ عيار 60", "هيدروليك 46 روكس", "هيدروليك 46 كينغ", "هيدروليك 68 روكس", "هيدروليك SN200", "هيدروليك روز نفت 180 كغ عيار 68", "هيدروليك عيار 10", "هيدروليك 46", "هيدروليك 68", "هيدروليك مزج", "ولولين 140 ممتاز", "ولولين عيار 1000", "بنزوات الصوديوم", "15W40 روكس 20 لتر", "20 لتر 15W40", "20W50 روكس 20 لتر", "ماء بيئة 10 كغ", "ماء بيئة 20 لتر", "ماء وكالة 20 لتر فلترا", "مزج 15كغ عيار 50", "هيدروليك 18 لتر RB", "هيدروليك 68 ممتاز", "هيدروليك عيار 68 20 لتر", "ولولين 140 فونكس", "ولولين 18 لتر عيار 140", "ولولين 18 لتر عيار 90", "ولولين 20 لتر 140", "ولولين 90-20 لتر", "روكس 1 لتر عيار 40", "روكس 10/40 6 لتر", "روكس 10/40 4 لتر", "روكس 15/40 6 لتر", "روكس 15/40 4 لتر", "روكس 20/50 6 لتر", "روكس 20/50 4 لتر", "روكس مانع تجمد-1 لتر", "زيت 10W40 ممتاز", "زيت 15W40 ممتاز", "زيت 20W50", "زيت 20W50 برايت ستوك", "زيت CF/SF 50", "زيت CF/SF 60", "زيت ابيض تكنول بلاستيك مكنات خياطة", "زيت أساس SN150", "زيت أساس 350 تركي", "زيت أساس SN180", "زيت اصفهان SN500", "زيت تبريد دكما ب كغ", "زيت تنظيف محرك 18 لتر", "زيت تنظيف محرك 4 لتر", "زيت توتال 180 كغ 50", "زيت رولف 180 كغ 20/50", "زيت 20W50 ممتاز", "زيت عيار 50 ممتاز", "زيت عيار 60 ممتاز", "زيت عيار 60 وسط", "زيت غسيل محرك", "زيت فيلترا 850 غرام 20/50", "زيت كريدر 180 كغ 20/50", "زيت مزج دكما", "زيت نقطة 20/50 850 مل", "هيدروليك 46 ممتاز", "زيت هيدروليك كينج 68", "زيت ولولين 1 لتر (700غ)", "مانع تجمد سوبر توكس 1 لتر", "سيلكات صوديوم", "صبغ زهرية", "صبغة بيئة خضراء", "صبغة عضوية", "صبغة فوسفورية مائية", "صبغة مانع تجمد خضراء", "صبغة مائية", "صبغة هيدروليك", "كات وسط", "ماء بيئة فيلترا", "ماء مساحات", "مانع تجمد سوبر تكس", "مانع تجمد فلترا 1 لتر", "نقطة اويل دبل", "ماء مساحات 5 لتر", "ماء وكالة 5 لتر WOM", "ماء وكالة 5 لتر برنس", "مانع رغوة", "مواد إضافات محرك", "ميغ", "ولولين 600 غ", "ولولين عيار 140"];
 function renderMaterials() {
-  $("materialsList").innerHTML = materials.map((m, n) => `<div class="row flex justify-between gap-2"><span>${esc(m.name)} • ${esc(m.unit || "دون وحدة")}</span>
-    <span class="flex gap-1"><button class="sm bg-amber-100" data-act="editMaterial" data-id="${n}">تعديل</button><button class="sm text-rose-600" data-act="removeMaterial" data-id="${n}">حذف</button></span></div>`).join("");
+  const q = $("matFilter").value.trim().toLowerCase(), noUnit = $("matNoUnit").checked;
+  const list = materials.map((m, n) => ({ m, n })).filter(({ m }) => (!q || m.name.toLowerCase().includes(q)) && (!noUnit || !m.unit));
+  $("matCount").textContent = `${materials.length} مادة، منها ${materials.filter(m => !m.unit).length} دون وحدة`;
+  $("materialsList").innerHTML = list.slice(0, 150).map(({ m, n }) => `<div class="row flex justify-between gap-2 items-center"><span>${esc(m.name)}</span>
+    <span class="flex gap-1 items-center"><select class="field !w-24 !py-1 text-xs" data-change="setUnit" data-id="${n}">${unitOptions().replace(`<option>${m.unit}</option>`, `<option selected>${m.unit}</option>`)}</select>
+    <button class="sm text-rose-600" data-act="removeMaterial" data-id="${n}">حذف</button></span></div>`).join("") + (list.length > 150 ? `<p class="text-xs text-gray-500 text-center">يظهر أول 150، استخدم البحث</p>` : "");
+}
+$("matFilter").oninput = $("matNoUnit").onchange = renderMaterials;
+async function addMaterialNames(list) {
+  const key = v => v.replace(/\s+/g, " ").trim().toLowerCase();
+  const have = new Set(materials.map(m => key(m.name)));
+  const fresh = [];
+  for (const raw of list) { const name = raw.replace(/\s+/g, " ").trim().slice(0, 100); if (name && !have.has(key(name))) { have.add(key(name)); fresh.push({ name, unit: "" }); } }
+  if (!fresh.length) return toast("كل هذه المواد موجودة");
+  await saveMaterials([...materials, ...fresh]);
+  toast(`أُضيفت ${fresh.length} مادة، حدد وحداتها من القائمة`);
 }
 // تُحذف قائمة العمال ورمز الإدارة القديمان عند أول حفظ للمواد
 const saveMaterials = list => setDoc(doc(db, "settings", "config"), { materials: list, adminPin: deleteField() }, { merge: true });
@@ -634,19 +766,31 @@ $("editorForm").onsubmit = async e => {
 };
 $("allowEdit").onchange = e => setDoc(doc(db, "settings", "config"), { allowWorkerEdit: e.target.checked }, { merge: true }).catch(fail);
 
+// ---------- التنبيهات ----------
+function notifyUser(title, body) {
+  try { navigator.vibrate?.([200, 100, 200]); } catch {}
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(title, { body, icon: "icon-192.png", tag: "job" }) : new Notification(title, { body })).catch(console.error);
+}
+
 // ---------- الطلبيات وتجهيز المواد والمهام ----------
 const JOB = {
   order: { name: "طلبية زبون", title: "اسم الزبون", items: "مواد الطلبية" },
   mix: { name: "تجهيز مادة", title: "المادة المطلوب تجهيزها", items: "المواد الأولية" },
-  task: { name: "مهمة", title: "المهمة (تجهيز عبوات، غسيل...)", items: "" }
+  task: { name: "مهمة", title: "المهمة (تجهيز عبوات، غسيل...)", items: "المادة والكمية (إن وجدت)" }
 };
-let myJobs = [], rangeJobs = [], jobItems = [], jobType = "task", jobEditing = null, stopJobs = null;
+let orders = [], orderJobs = [], jobOrder = null, stock = [], recipes = [], moves = [], autoFilled = false, foundJobs = [], myJobsLoaded = false, myJobs = [], rangeJobs = [], jobItems = [], jobType = "task", jobEditing = null, stopJobs = null;
 const jobRef = id => doc(db, "jobs", id);
-const findJob = id => [...myJobs, ...rangeJobs].find(j => j.id === id);
+const findJob = id => [...myJobs, ...rangeJobs, ...foundJobs].find(j => j.id === id);
 const when = ms => ms ? new Date(ms).toLocaleString("ar-EG", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 const toInput = ms => { if (!ms) return ""; const d = new Date(ms); return `${iso(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const fromInput = v => v ? new Date(v).getTime() : null;
-const jobState = j => j.approved ? "معتمدة" : j.end ? "منتهية" : j.start ? "قيد التنفيذ" : "لم تبدأ";
+const STATES = { assigned: "بانتظار قبول العامل", accepted: "مقبولة (لم تبدأ)", declined: "مرفوضة من العامل", started: "قيد التنفيذ",
+  done: "بانتظار اعتماد الإدارة", approved: "معتمدة", rejected: "أُعيدت للتعديل" };
+// الأعمال القديمة بلا حالة تُشتق حالتها من الحقول
+const stateOf = j => j.status || (j.approved ? "approved" : j.end ? "done" : j.start ? "started" : "accepted");
+const jobState = j => STATES[stateOf(j)];
+const isLate = j => j.due && Date.now() > j.due && !["done", "approved", "declined"].includes(stateOf(j));
 function duration(j) {
   if (!j.start || !j.end) return "";
   const m = Math.round((j.end - j.start) / 60000);
@@ -660,33 +804,57 @@ function jobText(j) {
   t += `🕒 البدء: ${when(j.start)}\n🏁 الانتهاء: ${when(j.end)}\n`;
   if (duration(j)) t += `⏱ المدة: ${duration(j)}\n`;
   if (j.note) t += `📝 ${j.note}\n`;
+  if (j.batch) t += `🔖 رقم الدفعة: ${j.batch}\n`;
+  if (j.varianceNote?.length) t += `⚠️ فروقات عن الوصفة: ${j.varianceNote.join(" | ")}\n`;
+  if (j.reason) t += `سبب الرفض: ${j.reason}\n`;
+  if (j.adminNote) t += `ملاحظة الإدارة: ${j.adminNote}\n`;
   return t + `الحالة: ${jobState(j)}`;
 }
 const factoryText = body => `*معمل البرنس للزيوت المعدنية*\n${body}`;
 function jobHtml(j) {
+  const st = stateOf(j);
   const btn = (act, label, color) => `<button class="sm ${color}" data-act="${act}" data-id="${esc(j.id)}">${label}</button>`;
-  const canWork = !isAdmin && !j.approved && !j.end;
-  return `<div class="row"><div class="flex justify-between gap-2"><b>${JOB[j.type].name}: ${esc(j.title)}</b><span class="text-xs">${jobState(j)}</span></div>
-    <div class="text-xs text-gray-600">${isAdmin ? "العامل: " + esc(j.worker || "غير محدد") + "<br>" : ""}
+  let b = "";
+  if (!isAdmin) {
+    if (st === "assigned") b = btn("acceptJob", "✓ قبول", "bg-emerald-100") + btn("declineJob", "✗ رفض", "bg-rose-100 text-rose-700");
+    if (st === "accepted") b = btn("startJob", "▶ بدء", "bg-blue-100") + btn("editJob", "تعديل / ملاحظة", "bg-amber-100");
+    if (st === "started") b = btn("endJob", "✓ إنهاء وإرسال للإدارة", "bg-emerald-100") + btn("editJob", "تعديل / ملاحظة", "bg-amber-100");
+    if (st === "rejected") b = btn("editJob", "تعديل", "bg-amber-100") + btn("resubmitJob", "إعادة الإرسال", "bg-emerald-100");
+    if (st === "done" || st === "approved") b = btn("shareJob", "واتساب", "bg-emerald-100");
+  } else {
+    if (st === "done") b = btn("approveJob", "اعتماد", "bg-emerald-100") + btn("rejectJob", "إعادة للتعديل", "bg-gray-200");
+    if (st === "approved") b = btn("unapproveJob", "إلغاء الاعتماد", "bg-blue-100");
+    if (j.type === "mix" && j.qty && (st === "done" || st === "approved")) b += btn("saveRecipe", "حفظ كوصفة", "bg-purple-100");
+    if (st === "assigned") b = btn("notifyJob", "تنبيه العامل واتساب", "bg-green-100");
+    b += btn("editJob", st === "declined" ? "إعادة الإسناد" : "تعديل", "bg-amber-100") + btn("deleteJob", "حذف", "bg-rose-100 text-rose-700");
+  }
+  const color = { assigned: "text-blue-700", declined: "text-rose-700", rejected: "text-rose-700", done: "text-amber-700", approved: "text-emerald-700" }[st] || "";
+  return `<div class="row" ${isLate(j) ? 'style="border-color:#fb7185"' : ""}><div class="flex justify-between gap-2"><b>${JOB[j.type].name}: ${esc(j.title)}</b><span class="text-xs font-bold ${color}">${j.priority === "urgent" ? "🔴 عاجل • " : ""}${isLate(j) ? "⏰ متأخرة • " : ""}${jobState(j)}</span></div>
+    <div class="text-xs text-gray-600">${j.customer ? "للطلبية: " + esc(j.customer) + "<br>" : ""}${j.due ? "الموعد النهائي: " + when(j.due) + "<br>" : ""}${isAdmin ? "العامل: " + esc(j.worker || "غير محدد") + "<br>" : ""}
     ${j.qty ? `الكمية المجهزة: ${esc(j.qty)} ${esc(j.unit)}<br>` : ""}
     ${j.items.map(i => esc(itemText(i))).join(" | ")}${j.items.length ? "<br>" : ""}
     البدء: ${when(j.start)} • الانتهاء: ${when(j.end)} ${duration(j) ? "• " + duration(j) : ""}
-    ${j.note ? "<br>ملاحظات: " + esc(j.note) : ""}</div>
-    <div class="flex flex-wrap gap-2 mt-1">
-      ${canWork && !j.start ? btn("startJob", "▶ بدء", "bg-blue-100") : ""}
-      ${canWork && j.start ? btn("endJob", "✓ إنهاء", "bg-emerald-100") : ""}
-      ${canWork ? btn("editJob", "تعديل / ملاحظة", "bg-amber-100") : ""}
-      ${!isAdmin && j.end ? btn("shareJob", "واتساب", "bg-emerald-100") : ""}
-      ${isAdmin ? btn("approveJob", j.approved ? "إلغاء الاعتماد" : "اعتماد", "bg-emerald-100") + btn("editJob", "تعديل", "bg-amber-100") + btn("deleteJob", "حذف", "bg-rose-100 text-rose-700") : ""}
-    </div></div>`;
+    ${j.batch ? "<br>رقم الدفعة: <b>" + esc(j.batch) + "</b>" : ""}
+    ${j.note ? "<br>ملاحظات العامل: " + esc(j.note) : ""}
+    ${j.reason ? "<br>سبب رفض العامل: " + esc(j.reason) : ""}
+    ${j.adminNote ? "<br>ملاحظة الإدارة: " + esc(j.adminNote) : ""}
+    ${isAdmin ? varianceHtml(j) : ""}</div>
+    <div class="flex flex-wrap gap-2 mt-1">${b}</div></div>`;
 }
 const jobDocs = s => s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.created - a.created);
 function renderMyJobs() {
-  const list = myJobs.filter(j => !j.end || j.date === today || iso(new Date(j.end)) === today);
+  const open = ["assigned", "accepted", "started", "rejected"];
+  const list = myJobs.filter(j => open.includes(stateOf(j)) || j.date === today || (j.end && iso(new Date(j.end)) === today))
+    .sort((a, b) => (b.priority === "urgent") - (a.priority === "urgent") || (a.due || 9e15) - (b.due || 9e15));
+  const fresh = myJobs.filter(j => stateOf(j) === "assigned").length;
+  $("jobAlert").textContent = fresh ? `(${fresh} بانتظار ردك)` : "";
   $("myJobs").innerHTML = list.map(jobHtml).join("") || `<p class="text-xs text-gray-400 text-center">لا توجد أعمال حالياً</p>`;
 }
-const shownJobs = () => rangeJobs.filter(j => (!$("jType").value || j.type === $("jType").value) && (!$("jWorker").value || j.worker === $("jWorker").value));
+const shownJobs = () => rangeJobs.filter(j => (!$("jStatus").value || ($("jStatus").value === "late" ? isLate(j) : stateOf(j) === $("jStatus").value)) && (!$("jType").value || j.type === $("jType").value) && (!$("jWorker").value || j.worker === $("jWorker").value));
 function renderJobs() {
+  const waiting = rangeJobs.filter(j => stateOf(j) === "done").length;
+  const late = rangeJobs.filter(isLate).length;
+  $("jobsBadge").textContent = (waiting ? `(${waiting})` : "") + (late ? ` ⏰${late}` : "");
   const old = $("jWorker").value;
   const names = [...new Set([...rangeJobs.map(j => j.worker), old].filter(Boolean))];
   $("jWorker").innerHTML = `<option value="">كل العمال</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
@@ -701,7 +869,8 @@ function loadJobs() {
     s => { rangeJobs = jobDocs(s); renderJobs(); }, fail);
 }
 $("jFrom").onchange = $("jTo").onchange = loadJobs;
-$("jType").onchange = $("jWorker").onchange = renderJobs;
+$("jStatus").innerHTML = `<option value="">كل الحالات</option>` + Object.entries(STATES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("") + `<option value="late">متأخرة</option>`;
+$("jType").onchange = $("jWorker").onchange = $("jStatus").onchange = renderJobs;
 
 function renderJobItems() {
   $("jobItems").innerHTML = jobItems.map((i, n) => `<div class="row flex justify-between gap-2"><span>${esc(itemText(i))}</span>
@@ -713,22 +882,25 @@ function takeItem() {
   if (!name && !qtyText) return true;
   if (!name || !(Number(qtyText) > 0) || !unit) { toast("أكمل اسم المادة وكميتها ووحدتها"); return false; }
   if (jobItems.length >= 50) { toast("الحد الأقصى 50 مادة"); return false; }
-  jobItems.push({ name, qty: Number(qtyText), unit });
+  jobItems.push({ name, qty: Number(qtyText), unit }); autoFilled = false;
   $("itemName").value = $("itemQty").value = $("itemUnit").value = "";
   renderJobItems();
   return true;
 }
-$("itemName").onchange = () => { const u = materials.find(m => m.name === $("itemName").value)?.unit; if (u) $("itemUnit").value = u; };
+$("itemName").onchange = () => { const u = (stockNames.find(m => m.name === $("itemName").value) || materials.find(m => m.name === $("itemName").value))?.unit; if (u) $("itemUnit").value = u; };
 function openJob(type, id) {
   jobEditing = id ? findJob(id) : null;
   if (id && !jobEditing) return;
+  if (isAdmin && jobEditing?.stockApplied?.length) return toast("ألغِ الاعتماد أولاً لتعديل هذا التجهيز");
   const j = jobEditing || { type, items: [] };
   jobType = j.type; jobItems = j.items.map(i => ({ ...i }));
   $("jobForm").reset();
   $("jobHeading").textContent = JOB[jobType].name;
+  $("recipeBox").classList.toggle("hidden", jobType !== "mix");
+  $("jobPlanBox").classList.toggle("hidden", !isAdmin);
+  autoFilled = false;
   $("jobTitleLabel").textContent = JOB[jobType].title;
   $("jobItemsLabel").textContent = JOB[jobType].items;
-  $("jobItemsBox").classList.toggle("hidden", jobType === "task");
   $("jobOutput").classList.toggle("hidden", jobType !== "mix");
   $("jWorkerBox").classList.toggle("hidden", !isAdmin);
   $("jobWorker").innerHTML = `<option value="">-- اختر العامل --</option>` + workers.filter(w => w.active || w.id === j.uid)
@@ -737,10 +909,13 @@ function openJob(type, id) {
   // العامل لا يغير اسم الزبون أو العمل بعد إنشائه
   for (const el of ["jobTitle", "jobStart"]) $(el).disabled = false;
   $("jobTitle").disabled = !isAdmin && !!jobEditing;
-  $("jobTitle").value = j.title || ""; $("jobQty").value = j.qty || ""; $("jobUnit").value = j.unit || "";
+  $("jobTitle").value = j.title || ""; $("jobQty").value = j.qty || ""; $("jobUnit").value = j.unit || ""; $("jobRecipe").value = j.recipeId || "";
+  $("jobPriority").value = j.priority || jobOrder?.priority || "normal";
+  $("jobDue").value = toInput(j.due) || (jobOrder?.due ? `${jobOrder.due}T17:00` : "");
+  if (jobOrder && !jobEditing) $("jobHeading").textContent = "تجهيز للطلبية: " + jobOrder.customer;
   $("jobStart").value = toInput(j.start); $("jobEnd").value = toInput(j.end); $("jobNote").value = j.note || "";
   const hints = list => list.map(v => `<option value="${esc(v)}"></option>`).join("");
-  const names = materials.map(m => m.name);
+  const names = [...materials.map(m => m.name), ...stockNames.map(x => x.name)];
   $("titleHints").innerHTML = hints(jobType === "mix" ? names : jobType === "task" ? ["تجهيز عبوات", "غسيل", "تنظيف", "تعبئة", "تحميل", "صيانة"] : []);
   $("itemHints").innerHTML = hints([...new Set([...names, ...[...myJobs, ...rangeJobs].flatMap(x => x.items.map(i => i.name))])]);
   renderJobItems();
@@ -754,10 +929,10 @@ function offerShare(job) {
 }
 $("jobForm").onsubmit = e => {
   e.preventDefault();
-  if (jobType !== "task" && !takeItem()) return;
+  if (!takeItem()) return;
   const title = $("jobTitle").value.trim();
   if (!title) return toast("أدخل " + JOB[jobType].title);
-  if (jobType !== "task" && !jobItems.length) return toast("أضف مادة واحدة على الأقل");
+  if (!jobItems.length && (jobType === "order" || (jobType === "mix" && !isAdmin))) return toast("أضف مادة واحدة على الأقل");
   const qty = Number($("jobQty").value) || 0, unit = qty ? $("jobUnit").value : "";
   if (qty < 0 || (qty && !unit)) return toast("اختر وحدة الكمية المجهزة");
   const uid = isAdmin ? $("jobWorker").value : me.uid;
@@ -768,18 +943,24 @@ $("jobForm").onsubmit = e => {
   // العامل الذي ينشئ العمل دون تحديد وقت يبدأ الآن، وما تنشئه الإدارة يبقى دون بدء
   if (!jobEditing && !isAdmin && !start) start = Date.now();
   if (end && (!start || end < start)) return toast("وقت الانتهاء يجب أن يكون بعد وقت البدء");
-  const changes = { items: jobItems, qty, start, end, note: $("jobNote").value.trim() };
+  const planned = isAdmin ? { priority: $("jobPriority").value, due: fromInput($("jobDue").value) } : {};
+  const changes = { items: jobItems, qty, start, end, note: $("jobNote").value.trim(), recipeId: jobType === "mix" ? $("jobRecipe").value : "" };
   let job;
   if (jobEditing) {
-    const extra = isAdmin ? { title, unit, uid, worker } : {};
+    const extra = isAdmin ? { title, unit, uid, worker, ...planned } : {};
+    const st = stateOf(jobEditing);
+    if (isAdmin && st === "declined") { extra.status = "assigned"; extra.reason = ""; }
+    if (!isAdmin) { if (end) changes.status = "done"; else if (start && st === "accepted") changes.status = "started"; }
     if (!isAdmin) changes.unit = unit || jobEditing.unit;
     job = { ...jobEditing, ...changes, ...extra };
     saveJob(jobRef(jobEditing.id), { ...changes, ...extra });
   } else {
-    job = { type: jobType, title, unit, uid, worker, ...changes, approved: false, date: iso(new Date()), created: Date.now() };
+    job = { type: jobType, title, unit, uid, worker, ...changes, ...planned, ...(jobOrder && isAdmin ? { orderId: jobOrder.id, customer: jobOrder.customer } : {}), approved: false, status: isAdmin ? "assigned" : end ? "done" : start ? "started" : "accepted", date: iso(new Date()), created: Date.now() };
     setDoc(doc(collection(db, "jobs")), job).catch(fail);
+    if (jobOrder?.stage === "new") updateDoc(doc(db, "orders", jobOrder.id), { stage: "prep" }).catch(fail);
   }
   $("jobDialog").close();
+  jobOrder = null;
   toast("تم الحفظ");
   if (!isAdmin && job.end) offerShare(job);
 };
@@ -790,34 +971,426 @@ function jobsReport() {
   return factoryText(`*تقرير الأعمال (${from === to ? from : from + " إلى " + to})*\n------------------------\n` + [...list].reverse().map(jobText).join("\n------------------------\n"));
 }
 
+// ---------- المخزون والوصفات ورقم الدفعة ----------
+const KINDS = { raw: "مادة أولية", product: "منتج جاهز" };
+const stockByName = n => stock.find(x => x.name === n);
+const isLow = x => x.min > 0 && x.qty <= x.min;
+const move = (name, unit, delta, reason, extra = {}) => ({ name, unit, delta, reason, date: iso(new Date()), timestamp: Date.now(), by: me?.email || "", ...extra });
+
+let lastNames = "";
+// أسماء الأصناف تُنسخ إلى الإعدادات ليراها العمال في القوائم دون أرصدة
+function syncStockNames() {
+  const list = stock.map(x => ({ name: x.name, unit: x.unit })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const text = JSON.stringify(list);
+  if (text === lastNames || text === JSON.stringify(stockNames)) return;
+  lastNames = text;
+  setDoc(doc(db, "settings", "config"), { stockNames: list }, { merge: true }).catch(console.error);
+}
+function renderStock() {
+  const btn = (act, label, id) => `<button class="sm bg-gray-200" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+  $("stockList").innerHTML = [...stock].sort((a, b) => (a.kind || "").localeCompare(b.kind || "") || a.name.localeCompare(b.name, "ar")).map(x => `<div class="row">
+    <div class="flex justify-between gap-2"><b>${esc(x.name)}</b><b class="${isLow(x) || x.qty < 0 ? "text-rose-700" : "text-emerald-700"}">${round(x.qty)} ${esc(x.unit)}</b></div>
+    <div class="text-xs text-gray-500">${KINDS[x.kind] || ""}${x.min ? " • حد التنبيه " + esc(x.min) : ""}${isLow(x) ? " • ⚠️ نقص" : ""}</div>
+    <div class="flex flex-wrap gap-2 mt-1">${btn("stockIn", "وارد +", x.id)}${btn("stockCount", "جرد", x.id)}${btn("stockMin", "حد التنبيه", x.id)}${btn("stockKind", "تغيير النوع", x.id)}
+    <button class="sm bg-rose-100 text-rose-700" data-act="deleteStock" data-id="${esc(x.id)}">حذف</button></div></div>`).join("") || empty;
+  const low = stock.filter(isLow).length;
+  $("stockBadge").textContent = low ? `(${low}⚠️)` : "";
+  syncStockNames();
+}
+function renderMoves() {
+  $("moveList").innerHTML = moves.map(m => `<div class="text-xs border-b py-1">${esc(m.date)} • <b>${esc(m.name)}</b>
+    <span class="${m.delta > 0 ? "text-emerald-700" : "text-rose-700"}">${m.delta > 0 ? "+" : ""}${esc(round(m.delta))} ${esc(m.unit)}</span> • ${esc(m.reason)}</div>`).join("") || empty;
+}
+
+// خطة تحديث المخزون عند اعتماد تجهيز: تُخصم المواد الأولية وتُضاف المادة المجهزة
+function stockPlan(j) {
+  const lines = [], skipped = [];
+  const total = new Map();
+  for (const i of j.items) { const k = i.name + "|" + i.unit; total.set(k, { ...i, qty: round((total.get(k)?.qty || 0) + i.qty) }); }
+  const add = (name, unit, qty, sign) => {
+    const x = stockByName(name);
+    if (!x) { if (sign > 0) lines.push({ name, unit, delta: qty, id: "", after: qty, create: true }); else skipped.push(`${name} (غير مسجلة في المخزون)`); }
+    else if (x.unit !== unit) skipped.push(`${name} (وحدة ${unit} بدل ${x.unit})`);
+    else lines.push({ name, unit, delta: sign * qty, id: x.id, after: round(x.qty + sign * qty) });
+  };
+  for (const i of total.values()) add(i.name, i.unit, i.qty, -1);
+  if (j.qty > 0 && j.unit) add(j.title, j.unit, j.qty, 1);
+  return { lines, skipped };
+}
+// فروقات التجهيز الفعلي عن الوصفة بعد تناسب الكمية
+function variance(j) {
+  const r = recipes.find(x => x.id === j.recipeId);
+  if (!r || !(j.qty > 0) || j.unit !== r.unit) return [];
+  const f = j.qty / r.qty, out = [];
+  for (const e of r.items) {
+    const exp = round(e.qty * f);
+    const actual = round(j.items.filter(i => i.name === e.name && i.unit === e.unit).reduce((t, i) => t + i.qty, 0));
+    const d = round(actual - exp);
+    if (d && (!exp || Math.abs(d) / exp > 0.02)) out.push(`${e.name}: المطلوب ${exp} والفعلي ${actual} ${e.unit} (${d > 0 ? "+" : ""}${d})`);
+  }
+  for (const i of j.items) if (!r.items.some(e => e.name === i.name)) out.push(`${i.name}: ${i.qty} ${i.unit} (خارج الوصفة)`);
+  return out;
+}
+function varianceHtml(j) {
+  const lines = j.varianceNote?.length ? j.varianceNote : stateOf(j) === "approved" ? [] : variance(j);
+  return lines.length ? `<br><span class="text-rose-700">فروقات عن الوصفة: ${lines.map(esc).join(" | ")}</span>` : "";
+}
+
+async function approveMix(j) {
+  const already = Array.isArray(j.stockApplied) && j.stockApplied.length > 0;
+  const { lines, skipped } = already ? { lines: [], skipped: [] } : stockPlan(j);
+  const diffs = variance(j);
+  let msg = `اعتماد "${j.title}"`;
+  if (lines.length) msg += "\nتغيير المخزون:\n" + lines.map(l => `${l.delta > 0 ? "+" : ""}${l.delta} ${l.unit} ${l.name} (الرصيد بعده: ${l.after})`).join("\n");
+  const negative = lines.filter(l => l.after < 0);
+  if (negative.length) msg += "\n⚠️ سيصبح الرصيد سالباً: " + negative.map(l => l.name).join("، ");
+  if (skipped.length) msg += "\nلن تُخصم: " + skipped.join("، ");
+  if (diffs.length) msg += "\nفروقات عن الوصفة:\n" + diffs.join("\n");
+  if (!confirm(msg)) return;
+  const counter = doc(db, "counters", "batch");
+  const number = await runTransaction(db, async tx => {
+    let batch = j.batch;
+    if (!batch) {
+      const c = await tx.get(counter);
+      const n = (c.exists() ? c.data().n : 0) + 1;
+      tx.set(counter, { n });
+      const d = new Date();
+      batch = `B-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(n).padStart(3, "0")}`;
+    }
+    const applied = lines.map(l => {
+      let id = l.id;
+      if (l.create) { const ref = doc(collection(db, "stock")); id = ref.id; tx.set(ref, { name: l.name, unit: l.unit, kind: "product", qty: l.delta, min: 0 }); }
+      else tx.update(doc(db, "stock", id), { qty: increment(l.delta) });
+      tx.set(doc(collection(db, "stock_moves")), move(l.name, l.unit, l.delta, `تجهيز ${batch}`, { jobId: j.id, batch }));
+      return { id, name: l.name, unit: l.unit, delta: l.delta };
+    });
+    tx.update(jobRef(j.id), { status: "approved", approved: true, adminNote: "", batch, varianceNote: diffs, ...(already ? {} : { stockApplied: applied }) });
+    return batch;
+  });
+  toast("اعتُمد التجهيز، رقم الدفعة " + number);
+}
+async function unapproveMix(j) {
+  const lines = j.stockApplied || [];
+  if (lines.length && !confirm("سيُعكس أثر هذا التجهيز على المخزون. متابعة؟")) return;
+  const b = writeBatch(db);
+  lines.forEach(l => {
+    b.update(doc(db, "stock", l.id), { qty: increment(-l.delta) });
+    b.set(doc(collection(db, "stock_moves")), move(l.name, l.unit, -l.delta, `إلغاء اعتماد ${j.batch}`, { jobId: j.id, batch: j.batch }));
+  });
+  b.update(jobRef(j.id), { status: "done", approved: false, stockApplied: [] });
+  await b.commit();
+}
+
+// ----- الوصفات -----
+let rItems = [], rEditing = null;
+function onRecipes() {
+  const old = $("jobRecipe").value;
+  $("jobRecipe").innerHTML = `<option value="">بدون وصفة</option>` + recipes.map(r => `<option value="${esc(r.id)}">${esc(r.name)} (${esc(r.qty)} ${esc(r.unit)})</option>`).join("");
+  $("jobRecipe").value = old;
+  $("recipeList").innerHTML = recipes.map(r => `<div class="row"><b>${esc(r.name)}</b> <span class="text-xs">لكل ${esc(r.qty)} ${esc(r.unit)}</span>
+    <div class="text-xs text-gray-600">${r.items.map(i => esc(itemText(i))).join(" | ")}${r.note ? "<br>" + esc(r.note) : ""}</div>
+    <div class="flex gap-2 mt-1"><button class="sm bg-amber-100" data-act="editRecipe" data-id="${esc(r.id)}">تعديل</button>
+    <button class="sm bg-rose-100 text-rose-700" data-act="deleteRecipe" data-id="${esc(r.id)}">حذف</button></div></div>`).join("") || empty;
+}
+// تعبئة المواد من الوصفة بما يناسب الكمية المطلوبة
+function applyRecipe() {
+  const r = recipes.find(x => x.id === $("jobRecipe").value);
+  if (!r) return;
+  const qty = Number($("jobQty").value) || r.qty;
+  $("jobQty").value = qty; $("jobUnit").value = r.unit; $("jobTitle").value = r.name;
+  jobItems = r.items.map(i => ({ name: i.name, qty: round(i.qty * qty / r.qty), unit: i.unit }));
+  renderJobItems();
+  autoFilled = true;
+}
+$("jobRecipe").onchange = applyRecipe;
+$("jobQty").onchange = () => { if (autoFilled && $("jobRecipe").value) applyRecipe(); };
+
+function renderRItems() {
+  $("rItems").innerHTML = rItems.map((i, n) => `<div class="row flex justify-between gap-2"><span>${esc(itemText(i))}</span>
+    <button type="button" class="sm text-rose-600" data-act="removeRItem" data-id="${n}">حذف</button></div>`).join("");
+}
+function takeRItem() {
+  const name = $("rItemName").value.trim(), q = $("rItemQty").value, unit = $("rItemUnit").value;
+  if (!name && !q) return true;
+  if (!name || !(Number(q) > 0) || !unit) { toast("أكمل اسم المادة وكميتها ووحدتها"); return false; }
+  rItems.push({ name, qty: Number(q), unit });
+  $("rItemName").value = $("rItemQty").value = $("rItemUnit").value = "";
+  renderRItems();
+  return true;
+}
+$("rItemName").onchange = () => { const u = (stockNames.find(m => m.name === $("rItemName").value) || materials.find(m => m.name === $("rItemName").value))?.unit; if (u) $("rItemUnit").value = u; };
+function openRecipe(id) {
+  rEditing = id ? recipes.find(r => r.id === id) : null;
+  const r = rEditing || { items: [] };
+  $("recipeForm").reset();
+  rItems = r.items.map(i => ({ ...i }));
+  $("rName").value = r.name || ""; $("rQty").value = r.qty || ""; $("rUnit").value = r.unit || ""; $("rNote").value = r.note || "";
+  $("itemHints").innerHTML = [...new Set([...materials.map(m => m.name), ...stockNames.map(x => x.name)])].map(v => `<option value="${esc(v)}"></option>`).join("");
+  renderRItems();
+  $("recipeDialog").showModal();
+}
+$("recipeForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!takeRItem()) return;
+  const name = $("rName").value.trim(), qty = Number($("rQty").value), unit = $("rUnit").value;
+  if (!name || !(qty > 0) || !unit) return toast("أدخل اسم المنتج وحجم الدفعة ووحدتها");
+  if (!rItems.length) return toast("أضف مادة واحدة على الأقل");
+  try {
+    await setDoc(rEditing ? doc(db, "recipes", rEditing.id) : doc(collection(db, "recipes")), { name, qty, unit, items: rItems, note: $("rNote").value.trim() });
+    $("recipeDialog").close(); toast("تم حفظ الوصفة");
+  } catch (err) { fail(err); }
+};
+
+// ---------- الطلبيات ----------
+const STAGES = { new: "جديدة", prep: "قيد التجهيز", ready: "جاهزة", delivered: "سُلّمت", cancelled: "ملغاة" };
+const isOrderLate = o => o.due && o.due < iso(new Date()) && ["new", "prep", "ready"].includes(o.stage);
+let oItems = [], oEditing = null;
+function orderHtml(o) {
+  const late = isOrderLate(o);
+  const linked = orderJobs.filter(j => j.orderId === o.id);
+  const btn = (act, label, color, v) => `<button class="sm ${color}" data-act="${act}" data-id="${v ?? esc(o.id)}">${label}</button>`;
+  const stage = v => `${esc(o.id)}|${v}`;
+  let b = "";
+  if (o.stage === "new") b = btn("setStage", "بدء التجهيز", "bg-blue-100", stage("prep"));
+  if (o.stage === "prep") b = btn("setStage", "جاهزة", "bg-emerald-100", stage("ready"));
+  if (o.stage === "ready") b = btn("setStage", "تسليم للزبون", "bg-emerald-100", stage("delivered")) + btn("setStage", "رجوع للتجهيز", "bg-gray-200", stage("prep"));
+  if (o.stage === "delivered") b = btn("setStage", "تراجع عن التسليم", "bg-gray-200", stage("ready"));
+  if (o.stage === "cancelled") b = btn("setStage", "إعادة فتح", "bg-gray-200", stage("new"));
+  if (!["delivered", "cancelled"].includes(o.stage)) b += btn("assignMix", "إسناد تجهيز", "bg-purple-100") + btn("setStage", "إلغاء", "bg-gray-200", stage("cancelled"));
+  b += btn("editOrder", "تعديل", "bg-amber-100") + btn("deleteOrder", "حذف", "bg-rose-100 text-rose-700");
+  return `<div class="row" ${late ? 'style="border-color:#fb7185"' : ""}>
+    <div class="flex justify-between gap-2"><b>${esc(o.customer)}</b><span class="text-xs font-bold">${o.priority === "urgent" ? "🔴 عاجلة • " : ""}${late ? "⏰ متأخرة • " : ""}${STAGES[o.stage]}</span></div>
+    <div class="text-xs text-gray-600">التسليم المطلوب: ${esc(o.due || "غير محدد")}<br>${o.items.map(i => esc(itemText(i))).join(" | ")}
+    ${o.note ? "<br>ملاحظات: " + esc(o.note) : ""}
+    ${linked.length ? "<br>التجهيزات: " + linked.map(j => esc(`${j.title}${j.qty ? " " + j.qty + " " + j.unit : ""} (${j.worker || "-"}، ${jobState(j)}${j.batch ? "، " + j.batch : ""})`)).join(" | ") : ""}</div>
+    <div class="flex flex-wrap gap-2 mt-1">${b}</div></div>`;
+}
+function renderOrders() {
+  const f = $("oFilter").value;
+  const list = orders.filter(o => !f || (f === "active" ? ["new", "prep", "ready"].includes(o.stage) : f === "late" ? isOrderLate(o) : o.stage === f));
+  $("orderList").innerHTML = list.map(orderHtml).join("") || empty;
+  const late = orders.filter(isOrderLate).length;
+  $("ordersBadge").textContent = late ? `(${late}⏰)` : "";
+}
+$("oFilter").onchange = renderOrders;
+
+function renderOItems() {
+  $("oItems").innerHTML = oItems.map((i, n) => `<div class="row flex justify-between gap-2"><span>${esc(itemText(i))}</span>
+    <button type="button" class="sm text-rose-600" data-act="removeOItem" data-id="${n}">حذف</button></div>`).join("");
+}
+function takeOItem() {
+  const name = $("oItemName").value.trim(), q = $("oItemQty").value, unit = $("oItemUnit").value;
+  if (!name && !q) return true;
+  if (!name || !(Number(q) > 0) || !unit) { toast("أكمل اسم المنتج وكميته ووحدته"); return false; }
+  oItems.push({ name, qty: Number(q), unit });
+  $("oItemName").value = $("oItemQty").value = $("oItemUnit").value = "";
+  renderOItems();
+  return true;
+}
+$("oItemName").onchange = () => { const u = (stockNames.find(m => m.name === $("oItemName").value) || materials.find(m => m.name === $("oItemName").value))?.unit; if (u) $("oItemUnit").value = u; };
+function openOrder(id) {
+  oEditing = id ? orders.find(o => o.id === id) : null;
+  if (oEditing?.stockApplied?.length) return toast("تراجع عن التسليم أولاً لتعديل الطلبية");
+  const o = oEditing || { items: [] };
+  $("orderForm").reset();
+  oItems = o.items.map(i => ({ ...i }));
+  $("oCustomer").value = o.customer || ""; $("oDue").value = o.due || ""; $("oPriority").value = o.priority || "normal"; $("oNote").value = o.note || "";
+  $("itemHints").innerHTML = [...new Set([...materials.map(m => m.name), ...stockNames.map(x => x.name)])].map(v => `<option value="${esc(v)}"></option>`).join("");
+  renderOItems();
+  $("orderDialog").showModal();
+}
+$("orderForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!takeOItem()) return;
+  const customer = $("oCustomer").value.trim();
+  if (!customer) return toast("أدخل اسم الزبون");
+  if (!oItems.length) return toast("أضف مادة واحدة على الأقل");
+  const data = { customer, items: oItems, due: $("oDue").value, priority: $("oPriority").value, note: $("oNote").value.trim() };
+  try {
+    if (oEditing) await updateDoc(doc(db, "orders", oEditing.id), data);
+    else await setDoc(doc(collection(db, "orders")), { ...data, stage: "new", created: Date.now(), delivered: null, stockApplied: [] });
+    $("orderDialog").close(); toast("تم حفظ الطلبية");
+  } catch (err) { fail(err); }
+};
+// تسليم الطلبية يخصم المنتجات المسجلة في المخزون
+async function deliverOrder(o) {
+  const lines = [], skipped = [];
+  for (const i of o.items) {
+    const x = stockByName(i.name);
+    if (!x) skipped.push(`${i.name} (غير مسجل في المخزون)`);
+    else if (x.unit !== i.unit) skipped.push(`${i.name} (وحدة ${i.unit} بدل ${x.unit})`);
+    else lines.push({ id: x.id, name: i.name, unit: i.unit, delta: -i.qty, after: round(x.qty - i.qty) });
+  }
+  let msg = `تسليم طلبية "${o.customer}"`;
+  if (lines.length) msg += "\nتغيير المخزون:\n" + lines.map(l => `${l.delta} ${l.unit} ${l.name} (الرصيد بعده: ${l.after})`).join("\n");
+  if (lines.some(l => l.after < 0)) msg += "\n⚠️ سيصبح الرصيد سالباً لبعض الأصناف";
+  if (skipped.length) msg += "\nلن تُخصم: " + skipped.join("، ");
+  if (!confirm(msg)) return;
+  const b = writeBatch(db);
+  lines.forEach(l => {
+    b.update(doc(db, "stock", l.id), { qty: increment(l.delta) });
+    b.set(doc(collection(db, "stock_moves")), move(l.name, l.unit, l.delta, `تسليم طلبية ${o.customer}`, { orderId: o.id }));
+  });
+  b.update(doc(db, "orders", o.id), { stage: "delivered", delivered: Date.now(), stockApplied: lines.map(({ id, name, unit, delta }) => ({ id, name, unit, delta })) });
+  await b.commit();
+  toast("تم التسليم");
+}
+async function undeliverOrder(o, stage) {
+  const lines = o.stockApplied || [];
+  if (lines.length && !confirm("سيُعاد ما خُصم من المخزون عند التسليم. متابعة؟")) return;
+  const b = writeBatch(db);
+  lines.forEach(l => {
+    b.update(doc(db, "stock", l.id), { qty: increment(-l.delta) });
+    b.set(doc(collection(db, "stock_moves")), move(l.name, l.unit, -l.delta, `تراجع عن تسليم ${o.customer}`, { orderId: o.id }));
+  });
+  b.update(doc(db, "orders", o.id), { stage, delivered: null, stockApplied: [] });
+  await b.commit();
+}
+
 const record = id => doc(db, "production_records", id);
 const find = id => [...pending, ...rangeRecords, ...mine].find(r => r.id === id);
 const actions = {
-  newJob: type => openJob(type),
+  newJob: type => { jobOrder = null; openJob(type); },
+  importMaterials: () => confirm(`استيراد ${DEFAULT_MATERIALS.length} مادة؟ المكررة تُتجاهل.`) && addMaterialNames(DEFAULT_MATERIALS),
+  bulkMaterials: async () => { await addMaterialNames($("bulkMaterials").value.split("\n")); $("bulkMaterials").value = ""; },
+  stockFromMaterials: async () => {
+    const fresh = materials.filter(m => m.unit && !stockByName(m.name));
+    if (!fresh.length) return toast("لا توجد مواد جديدة لها وحدة");
+    if (!confirm(`إنشاء ${fresh.length} صنف في المخزون برصيد 0؟ (المواد الأولية تُحدَّد تلقائياً بالاسم، ويمكنك تغيير نوع أي صنف)`)) return;
+    for (let i = 0; i < fresh.length; i += 400) {
+      const b = writeBatch(db);
+      fresh.slice(i, i + 400).forEach(m => b.set(doc(collection(db, "stock")), { name: m.name, unit: m.unit, kind: RAW_RE.test(m.name) ? "raw" : "product", qty: 0, min: 0 }));
+      await b.commit();
+    }
+    toast("تم إنشاء الأصناف، راجع نوع كل صنف");
+  },
+  stockKind: id => updateDoc(doc(db, "stock", id), { kind: stock.find(x => x.id === id).kind === "raw" ? "product" : "raw" }),
+  workerPhone: id => {
+    const w = workers.find(x => x.id === id), v = prompt(`رقم واتساب ${w.name} مع رمز الدولة (فارغ للحذف):`, w.phone || "");
+    if (v === null) return;
+    const phone = v.trim() ? normalizePhone(v) : "";
+    if (v.trim() && !phone) return toast("رقم غير صالح");
+    return updateDoc(doc(db, "workers", id), { phone });
+  },
+  notifyJob: id => {
+    const j = findJob(id), w = workers.find(x => x.id === j.uid);
+    const text = factoryText(`*مهمة جديدة لك*\n${JOB[j.type].name}: ${j.title}\n` + (j.qty ? `الكمية: ${j.qty} ${j.unit}\n` : "") + (j.customer ? `للطلبية: ${j.customer}\n` : "")
+      + (j.priority === "urgent" ? "🔴 عاجلة\n" : "") + (j.due ? `⏰ الموعد: ${when(j.due)}\n` : "") + "افتح التطبيق للقبول أو الرفض.");
+    window.open(waUrl(normalizePhone(w?.phone), text), "_blank");
+  },
+  enableAlerts: async () => {
+    if (!("Notification" in window)) return toast("المتصفح لا يدعم التنبيهات");
+    const r = await Notification.requestPermission();
+    toast(r === "granted" ? "تم تفعيل التنبيهات" : "لم يُسمح بالتنبيهات");
+    if (r === "granted") notifyUser("تم التفعيل", "ستصلك تنبيهات المهام الجديدة");
+  },
+  newOrder: () => openOrder(),
+  editOrder: openOrder,
+  closeOrder: () => $("orderDialog").close(),
+  addOItem: () => takeOItem(),
+  removeOItem: n => { oItems.splice(Number(n), 1); renderOItems(); },
+  assignMix: id => { jobOrder = orders.find(o => o.id === id); openJob("mix"); },
+  setStage: async v => {
+    const [id, stage] = v.split("|"), o = orders.find(x => x.id === id);
+    if (stage === "delivered") return deliverOrder(o);
+    if (o.stage === "delivered") return undeliverOrder(o, stage);
+    if (stage === "cancelled" && !confirm("إلغاء الطلبية؟")) return;
+    await updateDoc(doc(db, "orders", id), { stage });
+  },
+  deleteOrder: id => {
+    const o = orders.find(x => x.id === id);
+    if (o.stockApplied?.length) return toast("تراجع عن التسليم أولاً لإعادة المخزون");
+    return confirm("حذف الطلبية نهائياً؟") && deleteDoc(doc(db, "orders", id));
+  },
+  addStock: async () => {
+    const name = $("sName").value.trim(), unit = $("sUnit").value, qty = Number($("sQty").value) || 0, min = Number($("sMin").value) || 0;
+    if (!name || !unit || qty < 0 || min < 0) return toast("أدخل الاسم والوحدة وأرقاماً صحيحة");
+    if (stockByName(name)) return toast("الصنف موجود، استخدم وارد أو جرد");
+    const b = writeBatch(db);
+    b.set(doc(collection(db, "stock")), { name, unit, kind: $("sKind").value, qty, min });
+    if (qty) b.set(doc(collection(db, "stock_moves")), move(name, unit, qty, "رصيد افتتاحي"));
+    await b.commit();
+    $("sName").value = $("sQty").value = $("sMin").value = ""; toast("تمت الإضافة");
+  },
+  stockIn: async id => {
+    const x = stock.find(v => v.id === id), v = Number(prompt(`الكمية الواردة من ${x.name} (${x.unit}):`));
+    if (!(v > 0)) return;
+    const b = writeBatch(db);
+    b.update(doc(db, "stock", id), { qty: increment(v) });
+    b.set(doc(collection(db, "stock_moves")), move(x.name, x.unit, v, "وارد"));
+    await b.commit();
+  },
+  stockCount: async id => {
+    const x = stock.find(v => v.id === id), text = prompt(`الرصيد الفعلي لـ ${x.name} بعد الجرد (${x.unit}):`, round(x.qty));
+    if (text === null) return;
+    const delta = round(Number(text) - x.qty);
+    if (!(Number(text) >= 0)) return toast("أدخل رقماً صحيحاً");
+    if (!delta) return;
+    const b = writeBatch(db);
+    b.update(doc(db, "stock", id), { qty: increment(delta) });
+    b.set(doc(collection(db, "stock_moves")), move(x.name, x.unit, delta, "تسوية جرد"));
+    await b.commit();
+  },
+  stockMin: async id => {
+    const x = stock.find(v => v.id === id), text = prompt(`حد التنبيه لـ ${x.name} (0 لإلغائه):`, x.min || 0);
+    if (text !== null && Number(text) >= 0) await updateDoc(doc(db, "stock", id), { min: Number(text) });
+  },
+  deleteStock: id => confirm("حذف الصنف من المخزون؟ تبقى حركاته المسجلة.") && deleteDoc(doc(db, "stock", id)),
+  newRecipe: () => openRecipe(),
+  editRecipe: openRecipe,
+  closeRecipe: () => $("recipeDialog").close(),
+  addRItem: () => takeRItem(),
+  removeRItem: n => { rItems.splice(Number(n), 1); renderRItems(); },
+  deleteRecipe: id => confirm("حذف الوصفة؟") && deleteDoc(doc(db, "recipes", id)),
+  saveRecipe: async id => {
+    const j = findJob(id);
+    if (!j.items.length || !(j.qty > 0)) return toast("لا توجد مواد أو كمية مجهزة");
+    if (!confirm(`حفظ وصفة "${j.title}" لكل ${j.qty} ${j.unit}؟`)) return;
+    await setDoc(doc(collection(db, "recipes")), { name: j.title, qty: j.qty, unit: j.unit, items: j.items, note: j.batch ? "من الدفعة " + j.batch : "" });
+    toast("تم حفظ الوصفة");
+  },
+  searchBatch: async () => {
+    const v = $("batchQ").value.trim().toUpperCase();
+    if (!v) return;
+    foundJobs = jobDocs(await getDocs(query(collection(db, "jobs"), where("batch", "==", v))));
+    $("batchResult").innerHTML = foundJobs.map(jobHtml).join("") || empty;
+  },
   editJob: id => openJob(null, id),
-  closeJob: () => $("jobDialog").close(),
+  closeJob: () => { jobOrder = null; $("jobDialog").close(); },
   addJobItem: () => takeItem(),
-  removeJobItem: n => { jobItems.splice(Number(n), 1); renderJobItems(); },
-  startJob: id => saveJob(jobRef(id), { start: Date.now() }),
+  removeJobItem: n => { jobItems.splice(Number(n), 1); autoFilled = false; renderJobItems(); },
+  acceptJob: id => saveJob(jobRef(id), { status: "accepted" }),
+  declineJob: id => {
+    const reason = prompt("سبب الرفض:");
+    if (reason !== null) saveJob(jobRef(id), { status: "declined", reason: reason.trim().slice(0, 200) });
+  },
+  startJob: id => saveJob(jobRef(id), { status: "started", start: Date.now() }),
+  resubmitJob: id => confirm("إرسال العمل للإدارة مرة أخرى؟") && saveJob(jobRef(id), { status: "done" }),
+  rejectJob: id => {
+    const note = prompt("ما المطلوب تعديله؟");
+    if (note !== null) saveJob(jobRef(id), { status: "rejected", approved: false, adminNote: note.trim().slice(0, 300) });
+  },
+  unapproveJob: id => { const j = findJob(id); return j.type === "mix" ? unapproveMix(j) : saveJob(jobRef(id), { status: "done", approved: false }); },
   endJob: id => {
     const j = findJob(id);
+    if (j.type === "mix" && (!j.items.length || !(j.qty > 0))) { toast("أضف الكمية المجهزة والمواد الأولية أولاً"); return openJob(null, id); }
     if (!confirm("إنهاء العمل الآن؟")) return;
     const end = Math.max(Date.now(), j.start);
-    saveJob(jobRef(id), { end });
-    offerShare({ ...j, end });
+    saveJob(jobRef(id), { end, status: "done" });
+    offerShare({ ...j, end, status: "done" });
   },
   shareJob: id => offerShare(findJob(id)),
-  approveJob: id => saveJob(jobRef(id), { approved: !findJob(id).approved }),
-  deleteJob: id => confirm("حذف هذا العمل نهائياً؟") && deleteDoc(jobRef(id)),
+  approveJob: id => { const j = findJob(id); return j.type === "mix" ? approveMix(j) : saveJob(jobRef(id), { status: "approved", approved: true, adminNote: "" }); },
+  deleteJob: id => findJob(id)?.stockApplied?.length ? toast("ألغِ الاعتماد أولاً حتى يُعاد المخزون") : confirm("حذف هذا العمل نهائياً؟") && deleteDoc(jobRef(id)),
   sendJobs: field => {
     const phone = field ? normalizePhone($(field).value) : "";
     if (field && !phone) return toast("احفظ الرقم أو اكتبه في تبويب التقارير");
     const text = jobsReport(); if (text) window.open(waUrl(phone, text), "_blank");
   },
   csvJobs: () => download(`jobs_${$("jFrom").value}_${$("jTo").value}.csv`,
-    [["التاريخ", "النوع", "الزبون / المادة / المهمة", "العامل", "الكمية المجهزة", "الوحدة", "المواد", "البدء", "الانتهاء", "المدة بالدقائق", "الحالة", "ملاحظات"],
+    [["التاريخ", "النوع", "الزبون / المادة / المهمة", "العامل", "الكمية المجهزة", "الوحدة", "المواد", "البدء", "الانتهاء", "المدة بالدقائق", "الحالة", "ملاحظات", "رقم الدفعة"],
       ...shownJobs().map(j => [j.date, JOB[j.type].name, j.title, j.worker, j.qty || "", j.unit, j.items.map(itemText).join(" | "),
-        toInput(j.start).replace("T", " "), toInput(j.end).replace("T", " "), j.start && j.end ? Math.round((j.end - j.start) / 60000) : "", jobState(j), j.note])]),
+        toInput(j.start).replace("T", " "), toInput(j.end).replace("T", " "), j.start && j.end ? Math.round((j.end - j.start) / 60000) : "", jobState(j), j.note, j.batch || ""])]),
   qty: v => { $("qtyInput").value = round((parseFloat($("qtyInput").value) || 0) + Number(v)); },
   addItem: () => { const i = readForm(); if (!checkItem(i)) return; draft.push(i); clearForm(); renderDraft(); $("waBox").classList.add("hidden"); },
   removeItem: n => { draft.splice(Number(n), 1); renderDraft(); },
@@ -924,6 +1497,12 @@ const actions = {
   },
   copyLink: async () => { await navigator.clipboard.writeText(location.origin + location.pathname); toast("تم نسخ الرابط"); }
 };
+const onChange = { setUnit: (n, v) => saveMaterials(materials.map((m, i) => i === Number(n) ? { ...m, unit: v } : m)) };
+document.addEventListener("change", async e => {
+  const el = e.target.closest("[data-change]");
+  if (!el) return;
+  try { await onChange[el.dataset.change](el.dataset.id, el.value); } catch (err) { fail(err); }
+});
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
