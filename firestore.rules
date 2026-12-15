@@ -19,7 +19,14 @@ service cloud.firestore {
     }
     match /workers/{uid} {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow list, create, update, delete: if isAdmin();
+      allow list, create, delete: if isAdmin();
+      // العامل يحفظ اشتراك إشعارات جواله فقط، ولا يغيّر أي حقل آخر
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushSub'])
+        && request.resource.data.pushSub.endpoint is string && request.resource.data.pushSub.endpoint.size() < 600);
+    }
+    match /settings/push {
+      allow read, write: if isAdmin();
     }
     match /settings/config {
       allow read: if isAdmin() || isWorker();

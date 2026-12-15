@@ -213,6 +213,16 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <p class="text-xs text-gray-500">تعديل الاسم يشمل سجلات العامل السابقة. الرمز الجديد يحتاج رقم عامل جديداً.</p>
         <button class="sm bg-gray-100" data-act="copyLink">نسخ رابط التطبيق</button>
       </div>
+      <div class="card space-y-2">
+        <h3 class="font-bold text-sm">🔔 الإشعارات الفورية على جوال العامل</h3>
+        <p class="text-xs text-gray-500">تصل حتى والتطبيق مغلق. تحتاج خدمة مجانية على Cloudflare (راجع دليل التركيب).</p>
+        <button class="sm bg-purple-100" data-act="genPushKeys">توليد المفاتيح</button>
+        <label class="block text-xs font-bold">المفتاح الخاص (انسخه الآن إلى Cloudflare باسم VAPID_PRIVATE_JWK، يظهر مرة واحدة)<textarea id="pushPrivate" class="field" dir="ltr" rows="3" readonly></textarea></label>
+        <label class="block text-xs font-bold">الرمز السري (انسخه إلى Cloudflare باسم PUSH_SECRET)<input id="pushSecretShow" class="field" dir="ltr" readonly></label>
+        <label class="block text-xs font-bold">رابط الخدمة (https://….workers.dev)<input id="pushUrl" class="field" dir="ltr" placeholder="https://prince-push.xxxx.workers.dev"></label>
+        <button class="sm bg-slate-900 text-white" data-act="savePushUrl">حفظ الرابط</button>
+        <p id="pushStatus" class="text-xs font-bold text-purple-700"></p>
+      </div>
       <label class="card flex gap-2 items-center text-sm font-bold"><input id="allowEdit" type="checkbox"> السماح للعامل بتعديل وحذف سجله قبل الاعتماد</label>
       <div class="card space-y-2">
         <h3 class="font-bold text-sm">المواد ووحداتها</h3>
@@ -254,6 +264,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
 </dialog>
 <dialog id="notifyDialog" class="rounded-2xl p-4 w-11/12 max-w-sm text-center space-y-3">
   <h3 class="font-extrabold">تم إسناد المهمة ✓</h3>
+  <p id="notifyPush" class="text-xs font-bold text-purple-700"></p>
   <p id="notifyMsg" class="text-xs text-gray-600"></p>
   <a id="notifyLink" target="_blank" rel="noopener" class="btn block bg-[#25D366] text-white">تنبيه العامل على واتساب</a>
   <button class="btn bg-gray-100" data-act="closeNotify">إغلاق</button>
@@ -373,6 +384,43 @@ let materials = [], managerPhone = "", managerPhone2 = "", workers = [], draft =
 let mine = [], rangeRecords = [], pending = [];
 let today = iso(new Date());
 let stopRange = null, allowWorkerEdit = false, editing = null, stockNames = [];
+// ---------- الإشعارات الفورية (Web Push) ----------
+let vapidPublic = "", pushCfg = null;
+const toB64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const toBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), c => c.charCodeAt(0));
+const PUSH_MSG = { ok: "وصل الإشعار إلى جوال العامل ✓", nosub: "لم يفعّل العامل الإشعارات على جواله بعد (اطلب منه الضغط على «تفعيل تنبيهات المهام»)", nocfg: "خدمة الإرسال غير مُعدّة بعد (الإعدادات ← الإشعارات الفورية)", gone: "اشتراك العامل منتهٍ، يحتاج إعادة تفعيل التنبيهات", fail: "تعذر إرسال الإشعار الفوري" };
+async function pushTo(uid, title, body) {
+  const w = workers.find(x => x.id === uid);
+  if (!pushCfg?.url || !pushCfg?.secret) return "nocfg";
+  if (!w?.pushSub) return "nosub";
+  try {
+    const r = await fetch(pushCfg.url, { method: "POST", headers: { "content-type": "application/json", "x-push-secret": pushCfg.secret },
+      body: JSON.stringify({ subscription: w.pushSub, payload: { title, body: String(body).slice(0, 300), url: "./" } }) });
+    if (r.status === 410) { updateDoc(doc(db, "workers", uid), { pushSub: deleteField() }).catch(() => {}); return "gone"; }
+    return r.ok ? "ok" : "fail";
+  } catch { return "fail"; }
+}
+async function ensurePush() {
+  if (isAdmin || !profile || !vapidPublic) return "nocfg";
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
+  if (Notification.permission !== "granted") return "denied";
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 8000))]);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && sub.options?.applicationServerKey && toB64u(sub.options.applicationServerKey) !== vapidPublic) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(vapidPublic) });
+  const j = sub.toJSON(), data = { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } };
+  if (JSON.stringify(profile.pushSub || null) !== JSON.stringify(data)) {
+    await updateDoc(doc(db, "workers", me.uid), { pushSub: data });
+    profile.pushSub = data;
+  }
+  return "ok";
+}
+function renderPushStatus() {
+  const el = $("pushStatus"); if (!el) return;
+  const n = workers.filter(w => w.pushSub).length;
+  el.textContent = !vapidPublic ? "① اضغط «توليد المفاتيح» أولاً" : !pushCfg?.url ? "② ضع رابط الخدمة واحفظه" : `جاهز ✓ — عمال فعّلوا الإشعارات: ${n} من ${workers.length}`;
+}
+
 
 let toastTimer;
 function toast(msg) {
@@ -437,6 +485,9 @@ function onConfig(snap) {
   for (const id of ["managerPhone2", "reportPhone2"]) if (!$(id).value) $(id).value = managerPhone2;
   allowWorkerEdit = !!data.allowWorkerEdit;
   stockNames = data.stockNames || [];
+  vapidPublic = data.vapidPublic || "";
+  if (!isAdmin && vapidPublic) ensurePush().catch(() => {});
+  renderPushStatus();
   $("allowEdit").checked = allowWorkerEdit;
   if (!isAdmin) renderMine();
   for (const id of ["managerPhone", "reportPhone"]) if (!$(id).value) $(id).value = managerPhone;
@@ -709,12 +760,20 @@ function startAdmin() {
     $("pendingCount").textContent = pending.length ? `(${pending.length})` : "";
     $("pendingList").innerHTML = pending.map(recordHtml).join("") || empty;
   }, fail);
+  onSnapshot(doc(db, "settings", "push"), s => {
+    pushCfg = s.data() || {};
+    if (!$("pushUrl").value) $("pushUrl").value = pushCfg.url || "";
+    $("pushSecretShow").value = pushCfg.secret || "";
+    renderPushStatus();
+  }, fail);
   onSnapshot(collection(db, "workers"), s => {
     workers = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    $("workersList").innerHTML = workers.map(w => `<div class="row flex justify-between gap-2"><span>${esc(w.code)} • ${esc(w.name)}${w.phone ? " 📱" : ""}${w.active ? "" : " (موقوف)"}</span>
+    renderPushStatus();
+    $("workersList").innerHTML = workers.map(w => `<div class="row flex justify-between gap-2"><span>${esc(w.code)} • ${esc(w.name)}${w.phone ? " 📱" : ""}${w.pushSub ? " 🔔" : ""}${w.active ? "" : " (موقوف)"}</span>
       <span class="flex flex-wrap gap-1 justify-end">
       <button class="sm bg-amber-100" data-act="renameWorker" data-id="${esc(w.id)}">الاسم</button>
       <button class="sm bg-green-100" data-act="workerPhone" data-id="${esc(w.id)}">📱 الرقم</button>
+      <button class="sm bg-purple-100" data-act="testPush" data-id="${esc(w.id)}">🔔 اختبار</button>
       <button class="sm bg-blue-100" data-act="resetWorker" data-id="${esc(w.id)}">رمز جديد</button>
       <button class="sm bg-gray-200" data-act="toggleWorker" data-id="${esc(w.id)}">${w.active ? "إيقاف" : "تفعيل"}</button>
       <button class="sm bg-rose-100 text-rose-700" data-act="deleteWorker" data-id="${esc(w.id)}">حذف</button></span></div>`).join("");
@@ -842,7 +901,9 @@ function showNotify(j) {
   const a = alertLink(j);
   $("notifyLink").href = a.url;
   $("notifyMsg").textContent = a.hasPhone ? `سيُفتح واتساب برسالة جاهزة إلى ${a.name}.` : `لم يُحفظ رقم ${a.name}، ستختار جهة الاتصال بنفسك. احفظ رقمه من الإعدادات بزر 📱 الرقم.`;
+  $("notifyPush").textContent = "جارٍ إرسال الإشعار الفوري إلى الجوال…";
   $("notifyDialog").showModal();
+  pushTo(j.uid, "مهمة جديدة 🔔", `${JOB[j.type].name}: ${j.title}` + (j.qty ? ` — ${j.qty} ${j.unit}` : "") + (j.priority === "urgent" ? " 🔴 عاجلة" : "")).then(r => { $("notifyPush").textContent = PUSH_MSG[r]; });
 }
 
 // ---------- الطلبيات وتجهيز المواد والمهام ----------
@@ -1352,8 +1413,32 @@ const actions = {
     unlockAudio(); playTone();
     if (!("Notification" in window)) return toast("تم تفعيل النغمة (المتصفح لا يدعم الإشعارات)");
     const r = await Notification.requestPermission();
-    toast(r === "granted" ? "تم تفعيل الإشعارات والنغمة" : "لم يُسمح بالإشعارات، تعمل النغمة داخل التطبيق فقط");
+    if (r !== "granted") return toast("لم يُسمح بالإشعارات، تعمل النغمة داخل التطبيق فقط");
+    if (isAdmin) return toast("تم تفعيل الإشعارات والنغمة");
+    if (!vapidPublic) return toast("تم التفعيل. الإدارة لم تُعدّ الإشعارات الفورية بعد");
+    try {
+      const p = await ensurePush();
+      toast(p === "ok" ? "تم تفعيل الإشعارات الفورية على هذا الجوال ✓" : p === "unsupported" ? "هذا المتصفح لا يدعم الإشعارات الفورية (على الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً)" : "تعذر التفعيل");
+    } catch (e) { toast("تعذر تفعيل الإشعارات الفورية، حاول مرة أخرى"); }
   },
+  genPushKeys: async () => {
+    if (vapidPublic && !confirm("توليد مفاتيح جديدة يُبطل تفعيل جميع العمال ويجب أن يعيدوا الضغط على «تفعيل تنبيهات المهام». متابعة؟")) return;
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+    const pub = toB64u(await crypto.subtle.exportKey("raw", kp.publicKey));
+    const j = await crypto.subtle.exportKey("jwk", kp.privateKey);
+    const secret = toB64u(crypto.getRandomValues(new Uint8Array(24)));
+    await setDoc(doc(db, "settings", "push"), { secret }, { merge: true });
+    await setDoc(doc(db, "settings", "config"), { vapidPublic: pub }, { merge: true });
+    $("pushPrivate").value = JSON.stringify({ kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d });
+    toast("تم التوليد. انسخ المفتاح الخاص والرمز السري إلى Cloudflare الآن");
+  },
+  savePushUrl: async () => {
+    const u = $("pushUrl").value.trim();
+    if (!/^https:\/\/[^\s]+$/.test(u)) return toast("أدخل رابطاً يبدأ بـ https://");
+    await setDoc(doc(db, "settings", "push"), { url: u.replace(/\/+$/, "") }, { merge: true }).catch(fail);
+    toast("تم حفظ الرابط");
+  },
+  testPush: async id => { const r = await pushTo(id, "اختبار الإشعارات 🔔", "إذا وصلك هذا فالإشعارات تعمل"); toast(PUSH_MSG[r]); },
   newOrder: () => openOrder(),
   editOrder: openOrder,
   closeOrder: () => $("orderDialog").close(),
@@ -1438,7 +1523,7 @@ const actions = {
   resubmitJob: id => confirm("إرسال العمل للإدارة مرة أخرى؟") && saveJob(jobRef(id), { status: "done" }),
   rejectJob: id => {
     const note = prompt("ما المطلوب تعديله؟");
-    if (note !== null) saveJob(jobRef(id), { status: "rejected", approved: false, adminNote: note.trim().slice(0, 300) });
+    if (note !== null) { const j = findJob(id); saveJob(jobRef(id), { status: "rejected", approved: false, adminNote: note.trim().slice(0, 300) }); if (j?.uid) pushTo(j.uid, "أُعيدت إليك مهمة للتعديل", `${j.title}: ${note.trim() || "راجع ملاحظة الإدارة"}`); }
   },
   unapproveJob: id => { const j = findJob(id); return j.type === "mix" ? unapproveMix(j) : saveJob(jobRef(id), { status: "done", approved: false }); },
   endJob: id => {
