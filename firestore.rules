@@ -35,11 +35,12 @@ service cloud.firestore {
           && (d.start == null || d.start is number)
           && (d.end == null || d.end is number)
           && d.get('reason', '') is string && d.get('reason', '').size() <= 200
-          && d.get('recipeId', '') is string && d.get('recipeId', '').size() <= 40;
+          && d.get('recipeId', '') is string && d.get('recipeId', '').size() <= 40
+          && d.get('batch', '') is string && d.get('batch', '').size() <= 40;
       }
       allow read: if isAdmin() || (isWorker() && resource.data.uid == request.auth.uid);
       allow create: if isAdmin() || (isWorker() && validWork()
-        && request.resource.data.keys().hasOnly(['type','title','unit','uid','worker','items','qty','start','end','note','approved','status','recipeId','date','created'])
+        && request.resource.data.keys().hasOnly(['type','title','unit','uid','worker','items','qty','start','end','note','approved','status','recipeId','batch','date','created'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.worker == me().name
         && request.resource.data.type in ['order','mix','task']
@@ -53,7 +54,7 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid
         && resource.data.get('status', 'accepted') in ['assigned','accepted','started','rejected']
         && request.resource.data.get('status', 'accepted') in ['accepted','declined','started','done']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items','qty','unit','start','end','note','status','reason','recipeId']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items','qty','unit','start','end','note','status','reason','recipeId','batch']));
       allow delete: if isAdmin();
     }
     match /orders/{id} { allow read, write: if isAdmin(); }

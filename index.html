@@ -41,8 +41,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
   <section id="workerView" class="hidden space-y-4">
     <div class="card space-y-3">
       <div class="flex justify-between font-bold"><span id="workerName"></span><span id="todayBadge" class="text-sm text-gray-500"></span></div>
-      <select id="materialSelect" class="field"></select>
-      <input id="materialCustom" class="field hidden" placeholder="اسم المادة">
+      <input id="materialSearch" class="field" autocomplete="off" placeholder="اكتب أول حرفين من اسم المادة للبحث...">
       <div class="grid grid-cols-3 gap-2">
         <input id="qtyInput" type="number" inputmode="decimal" min="0" step="any" placeholder="الكمية" class="field col-span-2 text-center text-2xl font-extrabold">
         <select id="unitSelect" class="field"></select>
@@ -158,7 +157,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
       </div>
       <div class="card space-y-2">
         <h3 class="font-bold text-sm">تتبع دفعة</h3>
-        <div class="flex gap-2"><input id="batchQ" dir="ltr" class="field" placeholder="B-261208-001"><button class="sm bg-slate-900 text-white px-4" data-act="searchBatch">بحث</button></div>
+        <div class="flex gap-2"><input id="batchQ" dir="ltr" class="field" placeholder="رقم الدفعة"><button class="sm bg-slate-900 text-white px-4" data-act="searchBatch">بحث</button></div>
         <div id="batchResult" class="space-y-2"></div>
       </div>
       <div id="jobList" class="space-y-2"></div>
@@ -208,6 +207,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <input id="newName" class="field" placeholder="اسم العامل">
         <input id="newCode" class="field" dir="ltr" inputmode="numeric" placeholder="رقم العامل (مثل 101)">
         <input id="newPass" class="field" dir="ltr" inputmode="numeric" placeholder="الرمز السري (6 أرقام على الأقل)">
+        <input id="newPhone" class="field" dir="ltr" inputmode="tel" placeholder="رقم واتساب العامل (اختياري) 9639xxxxxxxx">
         <button class="btn bg-slate-900 text-white" data-act="addWorker">إنشاء حساب العامل</button>
         <div id="workersList" class="space-y-2"></div>
         <p class="text-xs text-gray-500">تعديل الاسم يشمل سجلات العامل السابقة. الرمز الجديد يحتاج رقم عامل جديداً.</p>
@@ -251,6 +251,12 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
     <button class="btn bg-emerald-600 text-white">حفظ</button>
     <button type="button" class="btn bg-gray-100" data-act="closeEditor">إلغاء</button>
   </form>
+</dialog>
+<dialog id="notifyDialog" class="rounded-2xl p-4 w-11/12 max-w-sm text-center space-y-3">
+  <h3 class="font-extrabold">تم إسناد المهمة ✓</h3>
+  <p id="notifyMsg" class="text-xs text-gray-600"></p>
+  <a id="notifyLink" target="_blank" rel="noopener" class="btn block bg-[#25D366] text-white">تنبيه العامل على واتساب</a>
+  <button class="btn bg-gray-100" data-act="closeNotify">إغلاق</button>
 </dialog>
 <dialog id="orderDialog" class="rounded-2xl p-4 w-11/12 max-w-sm">
   <form id="orderForm" class="space-y-2" novalidate>
@@ -307,6 +313,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
       <label class="text-xs font-bold">الموعد النهائي<input id="jobDue" type="datetime-local" class="field"></label>
     </div>
     <label id="recipeBox" class="block text-xs font-bold">الوصفة (اختياري)<select id="jobRecipe" class="field"></select></label>
+    <label id="batchBox" class="block text-xs font-bold">رقم الدفعة (Batch No)<input id="jobBatch" class="field" dir="ltr" maxlength="40" placeholder="اكتبه يدوياً، مثال: 1215-A"></label>
     <label class="block text-xs font-bold"><span id="jobTitleLabel"></span><input id="jobTitle" class="field" maxlength="100" list="titleHints"></label>
     <div id="jobOutput" class="grid grid-cols-3 gap-2">
       <input id="jobQty" type="number" step="any" min="0" class="field col-span-2" placeholder="الكمية المجهزة">
@@ -438,30 +445,63 @@ function onConfig(snap) {
   renderMaterials();
 }
 
+// ---------- بحث فوري في أسماء المواد ----------
+const TASK_HINTS = ["تجهيز عبوات", "غسيل", "تنظيف", "تعبئة", "تحميل", "صيانة"];
+// توحيد الحروف العربية حتى تطابق "اساس" كلمة "أساس"
+const norm = v => String(v || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+const allNames = () => [...new Set([...materials.map(m => m.name), ...stockNames.map(x => x.name), ...recipes.map(r => r.name)])];
+function attachSuggest(id, source = allNames) {
+  const input = $(id);
+  input.removeAttribute("list");
+  input.setAttribute("autocomplete", "off");
+  const wrap = document.createElement("div");
+  wrap.style.position = "relative";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const box = document.createElement("div");
+  box.className = "hidden";
+  box.style.cssText = "position:absolute;z-index:60;left:0;right:0;top:100%;max-height:14rem;overflow:auto;background:#fff;border:1px solid #d1d5db;border-radius:.75rem;box-shadow:0 6px 16px #0003";
+  wrap.appendChild(box);
+  const close = () => { box.classList.add("hidden"); box.innerHTML = ""; };
+  input.addEventListener("input", () => {
+    const q = norm(input.value);
+    if (q.length < 2) return close();
+    const words = q.split(" ");
+    // الأفضل: يبدأ الاسم بما كتبه، ثم تبدأ إحدى كلماته به، ثم يحويه في أي موضع
+    const rank = k => k.startsWith(q) ? 0 : words.every(w => k.split(" ").some(t => t.startsWith(w))) ? 1 : words.every(w => k.includes(w)) ? 2 : 9;
+    const hits = source().map(n => ({ n, r: rank(norm(n)) })).filter(x => x.r < 9)
+      .sort((a, b) => a.r - b.r || a.n.localeCompare(b.n, "ar")).slice(0, 8);
+    if (!hits.length) return close();
+    box.innerHTML = hits.map(h => `<div class="px-3 py-2 border-b text-sm" data-v="${esc(h.n)}" style="cursor:pointer">${esc(h.n)}</div>`).join("");
+    box.classList.remove("hidden");
+  });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  box.addEventListener("pointerdown", e => {
+    const el = e.target.closest("[data-v]");
+    if (!el) return;
+    e.preventDefault();
+    input.value = el.dataset.v;
+    close();
+    input.dispatchEvent(new Event("change"));
+  });
+}
+for (const id of ["materialSearch", "itemName", "rItemName", "oItemName", "sName"]) attachSuggest(id);
+attachSuggest("jobTitle", () => jobType === "mix" ? allNames() : jobType === "task" ? TASK_HINTS : []);
+
 // ---------- العامل ----------
 const unitOptions = () => `<option value="">الوحدة</option>` + UNITS.map(u => `<option>${u}</option>`).join("");
 $("unitSelect").innerHTML = $("newUnit").innerHTML = $("eUnit").innerHTML = $("jobUnit").innerHTML = $("itemUnit").innerHTML = $("sUnit").innerHTML = $("rUnit").innerHTML = $("rItemUnit").innerHTML = $("oItemUnit").innerHTML = unitOptions();
 
-function fillMaterials() {
-  const old = $("materialSelect").value;
-  $("materialSelect").innerHTML = `<option value="">-- اختر المادة --</option>` +
-    materials.map(m => `<option value="${esc(m.name)}">${esc(m.name)}${m.unit ? ` (${esc(m.unit)})` : ""}</option>`).join("") +
-    `<option value="__custom">مادة أخرى (كتابة يدوية)</option>`;
-  $("materialSelect").value = old;
-  syncMaterial();
-}
+function fillMaterials() {}
 function syncMaterial() {
-  const value = $("materialSelect").value;
-  const unit = materials.find(m => m.name === value)?.unit;
-  $("materialCustom").classList.toggle("hidden", value !== "__custom");
+  const unit = materials.find(m => m.name === $("materialSearch").value.trim())?.unit;
   if (unit) $("unitSelect").value = unit;
   $("unitSelect").disabled = !!unit;
 }
-$("materialSelect").onchange = syncMaterial;
+$("materialSearch").onchange = $("materialSearch").oninput = syncMaterial;
 
 function readForm() {
-  const sel = $("materialSelect").value;
-  const material = (sel === "__custom" ? $("materialCustom").value : sel).trim();
+  const material = $("materialSearch").value.trim();
   const qtyText = $("qtyInput").value, note = $("noteInput").value.trim();
   return { empty: !material && !qtyText && !note, material: material || "غير محدد", qty: parseFloat(qtyText), unit: $("unitSelect").value, note };
 }
@@ -471,7 +511,7 @@ function checkItem(i) {
   return true;
 }
 function clearForm() {
-  for (const id of ["materialSelect", "materialCustom", "qtyInput", "unitSelect", "noteInput"]) $(id).value = "";
+  for (const id of ["materialSearch", "qtyInput", "unitSelect", "noteInput"]) $(id).value = "";
   syncMaterial();
 }
 const renderDraft = () => {
@@ -708,17 +748,19 @@ async function addWorker() {
   const name = $("newName").value.trim(), code = $("newCode").value.trim(), pass = $("newPass").value.trim();
   if (!name || !/^\d{1,8}$/.test(code) || pass.length < 6) return toast("أدخل الاسم ورقماً بالأرقام الإنجليزية ورمزاً من 6 خانات");
   if (workers.some(w => w.active && (w.name === name || w.code === code))) return toast("الاسم أو الرقم مستخدم لحساب مفعّل");
+  const phoneRaw = $("newPhone").value.trim(), phone = normalizePhone(phoneRaw);
+  if (phoneRaw && !phone) return toast("رقم الواتساب غير صالح");
   try {
-    await createAccount(name, code, pass);
-    $("newName").value = $("newCode").value = $("newPass").value = "";
+    await createAccount(name, code, pass, phone);
+    $("newName").value = $("newCode").value = $("newPass").value = $("newPhone").value = "";
     toast("تم إنشاء الحساب");
   } catch (err) { accountError(err); }
 }
 // تطبيق ثانوي حتى لا يخرج المدير من حسابه عند إنشاء حساب العامل
-async function createAccount(name, code, pass) {
+async function createAccount(name, code, pass, phone = "") {
   creator ||= initializeAuth(initializeApp(firebaseConfig, "creator"), { persistence: inMemoryPersistence });
   const { user } = await createUserWithEmailAndPassword(creator, workerEmail(code), pass);
-  await setDoc(doc(db, "workers", user.uid), { name, code, active: true });
+  await setDoc(doc(db, "workers", user.uid), { name, code, active: true, phone });
   await signOut(creator);
   return user.uid;
 }
@@ -767,10 +809,40 @@ $("editorForm").onsubmit = async e => {
 $("allowEdit").onchange = e => setDoc(doc(db, "settings", "config"), { allowWorkerEdit: e.target.checked }, { merge: true }).catch(fail);
 
 // ---------- التنبيهات ----------
+let audioCtx;
+function unlockAudio() { try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch {} }
+document.addEventListener("pointerdown", unlockAudio, { once: true });
+function playTone() {
+  try {
+    unlockAudio();
+    const t = audioCtx.currentTime;
+    for (let n = 0; n < 8; n++) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), at = t + n * 0.3;
+      o.type = "square"; o.frequency.value = n % 2 ? 660 : 990;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+      o.connect(g); g.connect(audioCtx.destination); o.start(at); o.stop(at + 0.28);
+    }
+  } catch {}
+}
 function notifyUser(title, body) {
-  try { navigator.vibrate?.([200, 100, 200]); } catch {}
+  playTone();
+  try { navigator.vibrate?.([300, 150, 300, 150, 300]); } catch {}
   if (!("Notification" in window) || Notification.permission !== "granted") return;
-  navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(title, { body, icon: "icon-192.png", tag: "job" }) : new Notification(title, { body })).catch(console.error);
+  const opts = { body, icon: "icon-192.png", tag: "job", renotify: true, requireInteraction: true, vibrate: [300, 150, 300, 150, 300], silent: false };
+  navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(title, opts) : new Notification(title, opts)).catch(console.error);
+}
+// رسالة واتساب جاهزة للعامل المكلَّف
+function alertLink(j) {
+  const w = workers.find(x => x.id === j.uid), phone = normalizePhone(w?.phone);
+  const text = factoryText(`*مهمة جديدة لك*\n${JOB[j.type].name}: ${j.title}\n` + (j.qty ? `الكمية: ${j.qty} ${j.unit}\n` : "") + (j.customer ? `للطلبية: ${j.customer}\n` : "")
+    + (j.priority === "urgent" ? "🔴 عاجلة\n" : "") + (j.due ? `⏰ الموعد: ${when(j.due)}\n` : "") + "افتح التطبيق للقبول أو الرفض.");
+  return { url: waUrl(phone, text), hasPhone: !!phone, name: j.worker || w?.name || "العامل" };
+}
+function showNotify(j) {
+  const a = alertLink(j);
+  $("notifyLink").href = a.url;
+  $("notifyMsg").textContent = a.hasPhone ? `سيُفتح واتساب برسالة جاهزة إلى ${a.name}.` : `لم يُحفظ رقم ${a.name}، ستختار جهة الاتصال بنفسك. احفظ رقمه من الإعدادات بزر 📱 الرقم.`;
+  $("notifyDialog").showModal();
 }
 
 // ---------- الطلبيات وتجهيز المواد والمهام ----------
@@ -898,6 +970,7 @@ function openJob(type, id) {
   $("jobHeading").textContent = JOB[jobType].name;
   $("recipeBox").classList.toggle("hidden", jobType !== "mix");
   $("jobPlanBox").classList.toggle("hidden", !isAdmin);
+  $("batchBox").classList.toggle("hidden", jobType !== "mix");
   autoFilled = false;
   $("jobTitleLabel").textContent = JOB[jobType].title;
   $("jobItemsLabel").textContent = JOB[jobType].items;
@@ -910,6 +983,7 @@ function openJob(type, id) {
   for (const el of ["jobTitle", "jobStart"]) $(el).disabled = false;
   $("jobTitle").disabled = !isAdmin && !!jobEditing;
   $("jobTitle").value = j.title || ""; $("jobQty").value = j.qty || ""; $("jobUnit").value = j.unit || ""; $("jobRecipe").value = j.recipeId || "";
+  $("jobBatch").value = j.batch || "";
   $("jobPriority").value = j.priority || jobOrder?.priority || "normal";
   $("jobDue").value = toInput(j.due) || (jobOrder?.due ? `${jobOrder.due}T17:00` : "");
   if (jobOrder && !jobEditing) $("jobHeading").textContent = "تجهيز للطلبية: " + jobOrder.customer;
@@ -943,8 +1017,10 @@ $("jobForm").onsubmit = e => {
   // العامل الذي ينشئ العمل دون تحديد وقت يبدأ الآن، وما تنشئه الإدارة يبقى دون بدء
   if (!jobEditing && !isAdmin && !start) start = Date.now();
   if (end && (!start || end < start)) return toast("وقت الانتهاء يجب أن يكون بعد وقت البدء");
+  const batchNo = jobType === "mix" ? $("jobBatch").value.trim().toUpperCase() : (jobEditing?.batch || "");
+  if (jobType === "mix" && !isAdmin && !batchNo && (!jobEditing || end)) return toast("أدخل رقم الدفعة (Batch No)");
   const planned = isAdmin ? { priority: $("jobPriority").value, due: fromInput($("jobDue").value) } : {};
-  const changes = { items: jobItems, qty, start, end, note: $("jobNote").value.trim(), recipeId: jobType === "mix" ? $("jobRecipe").value : "" };
+  const changes = { items: jobItems, qty, start, end, note: $("jobNote").value.trim(), recipeId: jobType === "mix" ? $("jobRecipe").value : "", batch: batchNo };
   let job;
   if (jobEditing) {
     const extra = isAdmin ? { title, unit, uid, worker, ...planned } : {};
@@ -963,6 +1039,7 @@ $("jobForm").onsubmit = e => {
   jobOrder = null;
   toast("تم الحفظ");
   if (!isAdmin && job.end) offerShare(job);
+  if (isAdmin && job.status === "assigned" && stateOf(jobEditing || {}) !== "assigned") showNotify(job);
 };
 function jobsReport() {
   const list = shownJobs();
@@ -1037,37 +1114,34 @@ function varianceHtml(j) {
 }
 
 async function approveMix(j) {
+  let batch = (j.batch || "").trim().toUpperCase();
+  if (!batch) {
+    batch = (prompt("أدخل رقم الدفعة (Batch No) لهذا التجهيز:") || "").trim().toUpperCase();
+    if (!batch) return toast("لا يمكن الاعتماد دون رقم دفعة");
+  }
+  const taken = jobDocs(await getDocs(query(collection(db, "jobs"), where("batch", "==", batch)))).filter(x => x.id !== j.id);
   const already = Array.isArray(j.stockApplied) && j.stockApplied.length > 0;
   const { lines, skipped } = already ? { lines: [], skipped: [] } : stockPlan(j);
   const diffs = variance(j);
-  let msg = `اعتماد "${j.title}"`;
+  let msg = `اعتماد "${j.title}" - الدفعة ${batch}`;
+  if (taken.length) msg += `\n⚠️ رقم الدفعة مستخدم في تجهيز آخر: ${taken[0].title}`;
   if (lines.length) msg += "\nتغيير المخزون:\n" + lines.map(l => `${l.delta > 0 ? "+" : ""}${l.delta} ${l.unit} ${l.name} (الرصيد بعده: ${l.after})`).join("\n");
   const negative = lines.filter(l => l.after < 0);
   if (negative.length) msg += "\n⚠️ سيصبح الرصيد سالباً: " + negative.map(l => l.name).join("، ");
   if (skipped.length) msg += "\nلن تُخصم: " + skipped.join("، ");
   if (diffs.length) msg += "\nفروقات عن الوصفة:\n" + diffs.join("\n");
   if (!confirm(msg)) return;
-  const counter = doc(db, "counters", "batch");
-  const number = await runTransaction(db, async tx => {
-    let batch = j.batch;
-    if (!batch) {
-      const c = await tx.get(counter);
-      const n = (c.exists() ? c.data().n : 0) + 1;
-      tx.set(counter, { n });
-      const d = new Date();
-      batch = `B-${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(n).padStart(3, "0")}`;
-    }
-    const applied = lines.map(l => {
-      let id = l.id;
-      if (l.create) { const ref = doc(collection(db, "stock")); id = ref.id; tx.set(ref, { name: l.name, unit: l.unit, kind: "product", qty: l.delta, min: 0 }); }
-      else tx.update(doc(db, "stock", id), { qty: increment(l.delta) });
-      tx.set(doc(collection(db, "stock_moves")), move(l.name, l.unit, l.delta, `تجهيز ${batch}`, { jobId: j.id, batch }));
-      return { id, name: l.name, unit: l.unit, delta: l.delta };
-    });
-    tx.update(jobRef(j.id), { status: "approved", approved: true, adminNote: "", batch, varianceNote: diffs, ...(already ? {} : { stockApplied: applied }) });
-    return batch;
+  const b = writeBatch(db);
+  const applied = lines.map(l => {
+    let id = l.id;
+    if (l.create) { const ref = doc(collection(db, "stock")); id = ref.id; b.set(ref, { name: l.name, unit: l.unit, kind: "product", qty: l.delta, min: 0 }); }
+    else b.update(doc(db, "stock", id), { qty: increment(l.delta) });
+    b.set(doc(collection(db, "stock_moves")), move(l.name, l.unit, l.delta, `تجهيز ${batch}`, { jobId: j.id, batch }));
+    return { id, name: l.name, unit: l.unit, delta: l.delta };
   });
-  toast("اعتُمد التجهيز، رقم الدفعة " + number);
+  b.update(jobRef(j.id), { status: "approved", approved: true, adminNote: "", batch, varianceNote: diffs, ...(already ? {} : { stockApplied: applied }) });
+  await b.commit();
+  toast("اعتُمد التجهيز، رقم الدفعة " + batch);
 }
 async function unapproveMix(j) {
   const lines = j.stockApplied || [];
@@ -1272,17 +1346,13 @@ const actions = {
     if (v.trim() && !phone) return toast("رقم غير صالح");
     return updateDoc(doc(db, "workers", id), { phone });
   },
-  notifyJob: id => {
-    const j = findJob(id), w = workers.find(x => x.id === j.uid);
-    const text = factoryText(`*مهمة جديدة لك*\n${JOB[j.type].name}: ${j.title}\n` + (j.qty ? `الكمية: ${j.qty} ${j.unit}\n` : "") + (j.customer ? `للطلبية: ${j.customer}\n` : "")
-      + (j.priority === "urgent" ? "🔴 عاجلة\n" : "") + (j.due ? `⏰ الموعد: ${when(j.due)}\n` : "") + "افتح التطبيق للقبول أو الرفض.");
-    window.open(waUrl(normalizePhone(w?.phone), text), "_blank");
-  },
+  notifyJob: id => window.open(alertLink(findJob(id)).url, "_blank"),
+  closeNotify: () => $("notifyDialog").close(),
   enableAlerts: async () => {
-    if (!("Notification" in window)) return toast("المتصفح لا يدعم التنبيهات");
+    unlockAudio(); playTone();
+    if (!("Notification" in window)) return toast("تم تفعيل النغمة (المتصفح لا يدعم الإشعارات)");
     const r = await Notification.requestPermission();
-    toast(r === "granted" ? "تم تفعيل التنبيهات" : "لم يُسمح بالتنبيهات");
-    if (r === "granted") notifyUser("تم التفعيل", "ستصلك تنبيهات المهام الجديدة");
+    toast(r === "granted" ? "تم تفعيل الإشعارات والنغمة" : "لم يُسمح بالإشعارات، تعمل النغمة داخل التطبيق فقط");
   },
   newOrder: () => openOrder(),
   editOrder: openOrder,
@@ -1373,7 +1443,7 @@ const actions = {
   unapproveJob: id => { const j = findJob(id); return j.type === "mix" ? unapproveMix(j) : saveJob(jobRef(id), { status: "done", approved: false }); },
   endJob: id => {
     const j = findJob(id);
-    if (j.type === "mix" && (!j.items.length || !(j.qty > 0))) { toast("أضف الكمية المجهزة والمواد الأولية أولاً"); return openJob(null, id); }
+    if (j.type === "mix" && (!j.items.length || !(j.qty > 0) || !j.batch)) { toast("أضف رقم الدفعة والكمية المجهزة والمواد الأولية أولاً"); return openJob(null, id); }
     if (!confirm("إنهاء العمل الآن؟")) return;
     const end = Math.max(Date.now(), j.start);
     saveJob(jobRef(id), { end, status: "done" });
@@ -1451,7 +1521,7 @@ const actions = {
     if (!/^\d{1,8}$/.test(code) || !pass || pass.length < 6) return toast("الرقم أو الرمز غير صالح");
     if (workers.some(x => x.code === code)) return toast("الرقم مستخدم");
     try {
-      const uid = await createAccount(w.name, code, pass);
+      const uid = await createAccount(w.name, code, pass, w.phone || "");
       await updateDoc(doc(db, "workers", id), { active: false });
       await updateRecords("uid", id, { uid });
       await deleteDoc(doc(db, "workers", id));
