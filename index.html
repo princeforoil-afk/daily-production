@@ -217,6 +217,7 @@ body{font-family:'Cairo',sans-serif;background:#f3f4f6}
         <h3 class="font-bold text-sm">🔔 الإشعارات الفورية على جوال العامل</h3>
         <p class="text-xs text-gray-500">تصل حتى والتطبيق مغلق. تحتاج خدمة مجانية على Cloudflare (راجع دليل التركيب).</p>
         <button class="sm bg-purple-100" data-act="genPushKeys">توليد المفاتيح</button>
+        <button class="sm bg-emerald-100" data-act="enableAlerts">🔔 تفعيل إشعارات الإدارة على هذا الجوال</button>
         <label class="block text-xs font-bold">المفتاح الخاص (انسخه الآن إلى Cloudflare باسم VAPID_PRIVATE_JWK، يظهر مرة واحدة)<textarea id="pushPrivate" class="field" dir="ltr" rows="3" readonly></textarea></label>
         <label class="block text-xs font-bold">الرمز السري (انسخه إلى Cloudflare باسم PUSH_SECRET)<input id="pushSecretShow" class="field" dir="ltr" readonly></label>
         <label class="block text-xs font-bold">رابط الخدمة (https://….workers.dev)<input id="pushUrl" class="field" dir="ltr" placeholder="https://prince-push.xxxx.workers.dev"></label>
@@ -385,7 +386,7 @@ let mine = [], rangeRecords = [], pending = [];
 let today = iso(new Date());
 let stopRange = null, allowWorkerEdit = false, editing = null, stockNames = [];
 // ---------- الإشعارات الفورية (Web Push) ----------
-let vapidPublic = "", pushCfg = null;
+let vapidPublic = "", pushCfg = null, pushUrl = "", adminSubs = {};
 const toB64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const toBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), c => c.charCodeAt(0));
 const PUSH_MSG = { ok: "وصل الإشعار إلى جوال العامل ✓", nosub: "لم يفعّل العامل الإشعارات على جواله بعد (اطلب منه الضغط على «تفعيل تنبيهات المهام»)", nocfg: "خدمة الإرسال غير مُعدّة بعد (الإعدادات ← الإشعارات الفورية)", gone: "اشتراك العامل منتهٍ، يحتاج إعادة تفعيل التنبيهات", fail: "تعذر إرسال الإشعار الفوري" };
@@ -401,7 +402,7 @@ async function pushTo(uid, title, body) {
   } catch { return "fail"; }
 }
 async function ensurePush() {
-  if (isAdmin || !profile || !vapidPublic) return "nocfg";
+  if (!vapidPublic || (!isAdmin && !profile)) return "nocfg";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
   if (Notification.permission !== "granted") return "denied";
   const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 8000))]);
@@ -409,16 +410,32 @@ async function ensurePush() {
   if (sub && sub.options?.applicationServerKey && toB64u(sub.options.applicationServerKey) !== vapidPublic) { await sub.unsubscribe(); sub = null; }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(vapidPublic) });
   const j = sub.toJSON(), data = { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } };
-  if (JSON.stringify(profile.pushSub || null) !== JSON.stringify(data)) {
+  if (isAdmin) {
+    if (JSON.stringify(adminSubs[me.uid] || null) !== JSON.stringify(data)) await setDoc(doc(db, "settings", "adminPush"), { subs: { [me.uid]: data } }, { merge: true });
+  } else if (JSON.stringify(profile.pushSub || null) !== JSON.stringify(data)) {
     await updateDoc(doc(db, "workers", me.uid), { pushSub: data });
     profile.pushSub = data;
   }
   return "ok";
 }
+// إشعار فوري لأجهزة الإدارة (يرسله العامل بإثبات هويته من Firebase، أو الإدارة بالرمز السري)
+async function pushAdmins(title, body) {
+  const url = pushUrl || pushCfg?.url, subs = Object.values(adminSubs).filter(s => s && s.endpoint);
+  if (!url || !subs.length) return;
+  try {
+    const headers = { "content-type": "application/json" };
+    if (isAdmin) { if (!pushCfg?.secret) return; headers["x-push-secret"] = pushCfg.secret; }
+    else headers.authorization = "Bearer " + await me.getIdToken();
+    await Promise.all(subs.map(subscription => fetch(url, { method: "POST", headers, body: JSON.stringify({ subscription, payload: { title, body: String(body).slice(0, 300), url: "./", tag: "admin" } }) }).catch(() => {})));
+  } catch {}
+}
+const doneText = j => `${profile?.name || j.worker || "عامل"}: ${JOB[j.type]?.name || "عمل"} — ${j.title}${j.customer ? " (طلبية " + j.customer + ")" : ""}`;
+const notifyDone = j => { if (!isAdmin) pushAdmins("✅ انتهى عمل جديد", doneText(j)); };
+navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.type === "push") { playTone(); toast(`${e.data.title}: ${e.data.body}`); } });
 function renderPushStatus() {
   const el = $("pushStatus"); if (!el) return;
   const n = workers.filter(w => w.pushSub).length;
-  el.textContent = !vapidPublic ? "① اضغط «توليد المفاتيح» أولاً" : !pushCfg?.url ? "② ضع رابط الخدمة واحفظه" : `جاهز ✓ — عمال فعّلوا الإشعارات: ${n} من ${workers.length}`;
+  el.textContent = !vapidPublic ? "① اضغط «توليد المفاتيح» أولاً" : !pushCfg?.url ? "② ضع رابط الخدمة واحفظه" : `جاهز ✓ — عمال فعّلوا الإشعارات: ${n} من ${workers.length} • أجهزة الإدارة: ${Object.keys(adminSubs).length}`;
 }
 
 
@@ -471,6 +488,7 @@ onAuthStateChanged(auth, async user => {
   $("loginForm").classList.add("hidden");
   $("btnLogout").classList.remove("hidden");
   onSnapshot(doc(db, "settings", "config"), onConfig, fail);
+  onSnapshot(doc(db, "settings", "adminPush"), s => { adminSubs = s.data()?.subs || {}; renderPushStatus(); if (isAdmin && vapidPublic) ensurePush().catch(() => {}); }, fail);
   onSnapshot(collection(db, "recipes"), s => { recipes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "ar")); onRecipes(); }, fail);
   isAdmin ? startAdmin() : startWorker();
 });
@@ -486,7 +504,8 @@ function onConfig(snap) {
   allowWorkerEdit = !!data.allowWorkerEdit;
   stockNames = data.stockNames || [];
   vapidPublic = data.vapidPublic || "";
-  if (!isAdmin && vapidPublic) ensurePush().catch(() => {});
+  pushUrl = data.pushUrl || "";
+  if (vapidPublic) ensurePush().catch(() => {});
   renderPushStatus();
   $("allowEdit").checked = allowWorkerEdit;
   if (!isAdmin) renderMine();
@@ -1091,9 +1110,11 @@ $("jobForm").onsubmit = e => {
     if (!isAdmin) changes.unit = unit || jobEditing.unit;
     job = { ...jobEditing, ...changes, ...extra };
     saveJob(jobRef(jobEditing.id), { ...changes, ...extra });
+    if (!isAdmin && changes.status === "done") notifyDone(job);
   } else {
     job = { type: jobType, title, unit, uid, worker, ...changes, ...planned, ...(jobOrder && isAdmin ? { orderId: jobOrder.id, customer: jobOrder.customer } : {}), approved: false, status: isAdmin ? "assigned" : end ? "done" : start ? "started" : "accepted", date: iso(new Date()), created: Date.now() };
     setDoc(doc(collection(db, "jobs")), job).catch(fail);
+    if (!isAdmin) { if (job.status === "done") notifyDone(job); else pushAdmins("📋 عمل جديد من عامل", doneText(job)); }
     if (jobOrder?.stage === "new") updateDoc(doc(db, "orders", jobOrder.id), { stage: "prep" }).catch(fail);
   }
   $("jobDialog").close();
@@ -1414,11 +1435,10 @@ const actions = {
     if (!("Notification" in window)) return toast("تم تفعيل النغمة (المتصفح لا يدعم الإشعارات)");
     const r = await Notification.requestPermission();
     if (r !== "granted") return toast("لم يُسمح بالإشعارات، تعمل النغمة داخل التطبيق فقط");
-    if (isAdmin) return toast("تم تفعيل الإشعارات والنغمة");
-    if (!vapidPublic) return toast("تم التفعيل. الإدارة لم تُعدّ الإشعارات الفورية بعد");
+    if (!vapidPublic) return toast(isAdmin ? "ولّد المفاتيح أولاً من بطاقة الإشعارات الفورية" : "تم التفعيل. الإدارة لم تُعدّ الإشعارات الفورية بعد");
     try {
       const p = await ensurePush();
-      toast(p === "ok" ? "تم تفعيل الإشعارات الفورية على هذا الجوال ✓" : p === "unsupported" ? "هذا المتصفح لا يدعم الإشعارات الفورية (على الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً)" : "تعذر التفعيل");
+      toast(p === "ok" ? (isAdmin ? "تم تفعيل إشعارات الإدارة على هذا الجوال ✓" : "تم تفعيل الإشعارات الفورية على هذا الجوال ✓") : p === "unsupported" ? "هذا المتصفح لا يدعم الإشعارات الفورية (على الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً)" : "تعذر التفعيل");
     } catch (e) { toast("تعذر تفعيل الإشعارات الفورية، حاول مرة أخرى"); }
   },
   genPushKeys: async () => {
@@ -1435,7 +1455,9 @@ const actions = {
   savePushUrl: async () => {
     const u = $("pushUrl").value.trim();
     if (!/^https:\/\/[^\s]+$/.test(u)) return toast("أدخل رابطاً يبدأ بـ https://");
-    await setDoc(doc(db, "settings", "push"), { url: u.replace(/\/+$/, "") }, { merge: true }).catch(fail);
+    const clean = u.replace(/\/+$/, "");
+    await setDoc(doc(db, "settings", "push"), { url: clean }, { merge: true }).catch(fail);
+    await setDoc(doc(db, "settings", "config"), { pushUrl: clean }, { merge: true }).catch(fail);
     toast("تم حفظ الرابط");
   },
   testPush: async id => { const r = await pushTo(id, "اختبار الإشعارات 🔔", "إذا وصلك هذا فالإشعارات تعمل"); toast(PUSH_MSG[r]); },
@@ -1517,10 +1539,10 @@ const actions = {
   acceptJob: id => saveJob(jobRef(id), { status: "accepted" }),
   declineJob: id => {
     const reason = prompt("سبب الرفض:");
-    if (reason !== null) saveJob(jobRef(id), { status: "declined", reason: reason.trim().slice(0, 200) });
+    if (reason !== null) { const j = findJob(id); saveJob(jobRef(id), { status: "declined", reason: reason.trim().slice(0, 200) }); pushAdmins("❌ عامل رفض مهمة", `${doneText(j)} — السبب: ${reason.trim() || "غير مذكور"}`); }
   },
   startJob: id => saveJob(jobRef(id), { status: "started", start: Date.now() }),
-  resubmitJob: id => confirm("إرسال العمل للإدارة مرة أخرى؟") && saveJob(jobRef(id), { status: "done" }),
+  resubmitJob: id => { if (!confirm("إرسال العمل للإدارة مرة أخرى؟")) return; saveJob(jobRef(id), { status: "done" }); notifyDone(findJob(id)); },
   rejectJob: id => {
     const note = prompt("ما المطلوب تعديله؟");
     if (note !== null) { const j = findJob(id); saveJob(jobRef(id), { status: "rejected", approved: false, adminNote: note.trim().slice(0, 300) }); if (j?.uid) pushTo(j.uid, "أُعيدت إليك مهمة للتعديل", `${j.title}: ${note.trim() || "راجع ملاحظة الإدارة"}`); }
@@ -1532,6 +1554,7 @@ const actions = {
     if (!confirm("إنهاء العمل الآن؟")) return;
     const end = Math.max(Date.now(), j.start);
     saveJob(jobRef(id), { end, status: "done" });
+    notifyDone(j);
     offerShare({ ...j, end, status: "done" });
   },
   shareJob: id => offerShare(findJob(id)),

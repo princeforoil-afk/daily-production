@@ -1,5 +1,5 @@
 // غيّر رقم الإصدار عند كل تحديث للملفات
-const CACHE = "daily-production-v8";
+const CACHE = "daily-production-v9";
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const LOCAL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const REMOTE = [FB + "firebase-app.js", FB + "firebase-auth.js", FB + "firebase-firestore.js", "https://cdn.tailwindcss.com/"];
@@ -48,7 +48,8 @@ self.addEventListener("push", e => {
   e.waitUntil((async () => {
     // إن كان التطبيق مفتوحاً أمام العامل فالتنبيه داخله يكفي
     const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    if (list.some(c => c.visibilityState === "visible")) return;
+    const open = list.filter(c => c.visibilityState === "visible");
+    if (open.length) { open.forEach(c => c.postMessage({ type: "push", title: d.title || "", body: d.body || "" })); return; }
     await self.registration.showNotification(d.title || "معمل البرنس", {
       body: d.body || "", icon: "icon-192.png", badge: "icon-192.png", tag: d.tag || "job", renotify: true,
       requireInteraction: true, vibrate: [300, 150, 300, 150, 600], silent: false, data: { url: d.url || "./" }

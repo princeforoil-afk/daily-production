@@ -25,6 +25,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushSub'])
         && request.resource.data.pushSub.endpoint is string && request.resource.data.pushSub.endpoint.size() < 600);
     }
+    match /settings/adminPush {
+      allow read: if isAdmin() || isWorker();
+      allow write: if isAdmin();
+    }
     match /settings/push {
       allow read, write: if isAdmin();
     }
